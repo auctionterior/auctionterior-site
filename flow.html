@@ -1,0 +1,106 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>업무 진행 순서 | 옥션테리어하우징</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#1f1d1b;color:#ece3d6;font-family:system-ui,-apple-system,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;font-size:15px;line-height:1.5}
+.wrap{max-width:720px;margin:0 auto;padding:12px 12px 60px}
+.intro{color:#b9ab98;font-size:13px;margin:2px 2px 12px}
+/* 한눈에: 고객 한 명의 시간표 */
+.strip{display:flex;gap:0;overflow-x:auto;scrollbar-width:none;background:#2b2825;border:1px solid #3d3732;border-radius:14px;padding:12px 6px;margin-bottom:6px}
+.strip a{flex:1 0 64px;text-align:center;color:inherit;text-decoration:none;position:relative;padding:0 2px}
+.strip a::before{content:"";position:absolute;top:14px;left:0;right:0;height:2px;background:#4d453d}.strip a:first-child::before{left:50%}.strip a:last-child::before{right:50%}
+.strip i{position:relative;display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#1f1d1b;border:2px solid var(--c);font-style:normal;font-size:15px}
+.strip b{display:block;font-size:11.5px;margin-top:3px;color:#f4ece0}.strip span{display:block;font-size:10.5px;color:var(--c);font-weight:700}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:11.5px;color:#a89a87;margin:8px 2px 4px}.legend em{font-style:normal;display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--c);margin-right:4px;vertical-align:0}
+/* 단계 묶음 */
+.phase{margin:18px 0 6px;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:var(--c);letter-spacing:.04em}
+.phase::after{content:"";flex:1;height:1px;background:#3d3732}
+.step{position:relative;background:#2b2825;border:1px solid #3d3732;border-left:4px solid var(--c);border-radius:12px;margin:8px 0;padding:12px 12px 12px 12px}
+.step.soon{border-left-style:dashed;opacity:.72}
+.top{display:flex;align-items:center;gap:10px}
+.ic{flex:0 0 38px;height:38px;border-radius:10px;display:grid;place-items:center;font-size:20px;background:#1f1d1b}
+.top h3{margin:0;font-size:16px;flex:1;line-height:1.3}.top h3 small{display:block;font-size:12px;color:#a89a87;font-weight:400}
+.when{flex:0 0 auto;background:var(--c);color:#1c1a18;font-weight:700;font-size:12px;padding:3px 9px;border-radius:12px;white-space:nowrap}
+.do{list-style:none;margin:10px 0 0;padding:0}.do li{display:flex;gap:8px;margin:5px 0;font-size:14px}.do li::before{content:"";flex:0 0 16px;height:16px;margin-top:3px;border:2px solid #8f8273;border-radius:4px}
+.tools{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.tool{font-size:12px;background:#1f1d1b;border:1px solid #4d453d;color:#d8cbb9;border-radius:14px;padding:3px 10px}
+.tool.wip{border-style:dashed;color:#8f8273}
+.go{display:inline-flex;align-items:center;gap:4px;margin-top:10px;background:#c8a67a;color:#1c1a18;font-weight:700;font-size:13px;padding:8px 12px;border-radius:10px;text-decoration:none}
+.go.sub{background:none;border:1px solid #c8a67a;color:#e3c08b}
+.tip{margin-top:8px;font-size:12.5px;color:#b9ab98;background:#24211f;border-radius:8px;padding:7px 10px}
+.wipnote{font-size:12px;color:#8f8273;margin-top:6px}
+.daily{background:#2b2825;border:1px solid #3d3732;border-radius:12px;padding:12px;margin-top:18px}
+.daily h3{margin:0 0 6px;font-size:15px}
+table{width:100%;border-collapse:collapse;font-size:13px}td{padding:6px 4px;border-top:1px solid #3d3732;vertical-align:top}td:first-child{white-space:nowrap;color:#e3c08b;font-weight:700;width:78px}
+</style></head><body><div class="wrap">
+<p class="intro">고객 한 명이 들어와서 계약까지 가는 순서입니다. 앱의 "오늘 할 일"이 이 순서대로 다음 단계를 알려 줍니다.</p>
+
+<div class="strip" aria-label="고객 한 명의 시간표">
+ <a href="#s1" style="--c:#7fb0e0"><i>📣</i><b>유입</b><span>상시</span></a>
+ <a href="#s2" style="--c:#7fb0e0"><i>🔔</i><b>문의</b><span>D+0</span></a>
+ <a href="#s3" style="--c:#e0a26b"><i>📞</i><b>1차 전화</b><span>30분 안</span></a>
+ <a href="#s5" style="--c:#e0a26b"><i>📝</i><b>진단서</b><span>당일</span></a>
+ <a href="#s6" style="--c:#c8a67a"><i>①</i><b>사전분석</b><span>미팅 D-4</span></a>
+ <a href="#s7" style="--c:#c8a67a"><i>②</i><b>예산 3안</b><span>D-2</span></a>
+ <a href="#s9" style="--c:#8fc49b"><i>🤝</i><b>미팅</b><span>D-day</span></a>
+ <a href="#s10" style="--c:#b39ddb"><i>🧾</i><b>견적</b><span>약속일</span></a>
+</div>
+<div class="legend"><span><em style="--c:#7fb0e0"></em>유입·접수</span><span><em style="--c:#e0a26b"></em>상담</span><span><em style="--c:#c8a67a"></em>미팅 준비</span><span><em style="--c:#8fc49b"></em>미팅</span><span><em style="--c:#b39ddb"></em>견적·계약</span></div>
+
+<div class="phase" style="--c:#7fb0e0">1 · 유입·접수</div>
+<div class="step" id="s1" style="--c:#7fb0e0"><div class="top"><div class="ic">📣</div><h3>고객 유입<small>인스타·유튜브·블로그</small></h3><span class="when">상시</span></div>
+ <ul class="do"><li>게시물·프로필에 상담 신청 링크 넣기</li><li>채널마다 다른 링크를 써야 어디서 왔는지 앱에 자동으로 남습니다</li></ul>
+ <div class="tools"><span class="tool">auctionterior.co.kr/f/insta</span><span class="tool">/f/youtube</span><span class="tool">/f/blog</span></div></div>
+<div class="step" id="s2" style="--c:#7fb0e0"><div class="top"><div class="ic">🔔</div><h3>문의 접수<small>상담 신청서(구글폼) → 앱에 자동 등록</small></h3><span class="when">D+0</span></div>
+ <ul class="do"><li>휴대폰 알림 확인 (이메일도 같이 옴)</li><li>등급 A·B·C 확인: A는 30분 안, B는 오늘 안에 전화</li></ul>
+ <div class="tools"><span class="tool">구글폼 상담 신청서</span><span class="tool">앱 알림</span><span class="tool">고객문의관리 시트</span></div>
+ <a class="go" href="crm.html" target="_top">고객 목록 열기 ›</a></div>
+
+<div class="phase" style="--c:#e0a26b">2 · 상담</div>
+<div class="step" id="s3" style="--c:#e0a26b"><div class="top"><div class="ic">📞</div><h3>1차 전화</h3><span class="when">30분 안</span></div>
+ <ul class="do"><li>걸기 전 3분: 준공연도, 관리규정, 비슷한 우리 사례 확인</li><li>통화되면 [통화됨], 안 받으면 [안 받음 → 문자①]</li><li>문자는 하루 간격으로 3번까지, 그 뒤엔 전화 중단</li></ul>
+ <div class="tools"><span class="tool">앱 📞 전화 버튼</span><span class="tool">앱 💬 문자 버튼</span></div>
+ <div class="tip">통화 목표: 미팅 약속이 아니라 사전진단서 받기</div></div>
+<div class="step" id="s4" style="--c:#e0a26b"><div class="top"><div class="ic">✉️</div><h3>사전진단서 보내기</h3><span class="when">통화 직후</span></div>
+ <ul class="do"><li>고객 카드 → 📝 사전진단서 링크를 문자로 보냄</li><li>앱에서 [보냄] 표시</li></ul>
+ <div class="tools"><span class="tool">사전진단서 (홈페이지)</span></div></div>
+<div class="step" id="s5" style="--c:#e0a26b"><div class="top"><div class="ic">📝</div><h3>진단서 도착 → 2차 전화<small>미팅 날짜 확정</small></h3><span class="when">당일</span></div>
+ <ul class="do"><li>"진단서 도착" 알림이 오면 답변 읽기 (제일 걱정한 것부터)</li><li>오늘 안에 2차 전화, 미팅 날짜 잡고 앱에 미팅일 입력</li></ul>
+ <div class="tools"><span class="tool">앱 진단서 답변</span><span class="tool">미팅일 입력</span></div>
+ <div class="tip">미팅일을 넣으면 앱이 자료①·② 보낼 날을 알아서 알려 줍니다</div></div>
+
+<div class="phase" style="--c:#c8a67a">3 · 미팅 준비</div>
+<div class="step" id="s6" style="--c:#c8a67a"><div class="top"><div class="ic">①</div><h3>현장 사전분석 보내기</h3><span class="when">미팅 4일 전</span></div>
+ <ul class="do"><li>고객 카드 → [사전분석 만들기] → 칸 채우기</li><li>[고객용 보기]로 확인 → PDF 저장 → 문자로 보냄 → [보냄]</li></ul>
+ <div class="tools"><span class="tool">자료① 현장 사전분석</span><span class="tool wip">AI 자동 초안 · 준비 중</span></div>
+ <a class="go sub" href="docs.html#report" target="_top">빈 양식 보기 ›</a></div>
+<div class="step" id="s7" style="--c:#c8a67a"><div class="top"><div class="ic">②</div><h3>예산 3안 제안서 보내기<small>A 필수형 · B 추천형 · C 완성형 + 사례 1곳</small></h3><span class="when">미팅 2일 전</span></div>
+ <ul class="do"><li>고객 카드 → [예산 제안서 만들기] → 세 안 금액·힘 줄 곳·뺄 곳</li><li>PDF로 보내고 [보냄]</li></ul>
+ <div class="tools"><span class="tool">자료② 예산 제안서</span><span class="tool wip">단가표 · 준비 중</span></div>
+ <a class="go sub" href="docs.html#budget" target="_top">빈 양식 보기 ›</a></div>
+<div class="step" id="s8" style="--c:#c8a67a"><div class="top"><div class="ic">💬</div><h3>전날 안내</h3><span class="when">미팅 전날</span></div>
+ <ul class="do"><li>시간·장소·준비물 안내 문자 → [완료]</li></ul>
+ <div class="tools"><span class="tool">앱 💬 문자 버튼</span></div></div>
+
+<div class="phase" style="--c:#8fc49b">4 · 미팅</div>
+<div class="step" id="s9" style="--c:#8fc49b"><div class="top"><div class="ic">🤝</div><h3>미팅·현장 확인</h3><span class="when">D-day</span></div>
+ <ul class="do"><li>고객이 제일 걱정한 것부터 이야기</li><li>현장 진단표로 항목별 상태 체크·실측</li><li>견적 보낼 날짜 약속 → 앱에 [미팅 끝남]</li></ul>
+ <div class="tools"><span class="tool">현장 진단표</span><span class="tool wip">판단표·합의서 · 준비 중</span></div>
+ <a class="go sub" href="docs.html#check" target="_top">현장 진단표 보기 ›</a></div>
+
+<div class="phase" style="--c:#b39ddb">5 · 견적·계약</div>
+<div class="step" id="s10" style="--c:#b39ddb"><div class="top"><div class="ic">🧾</div><h3>견적서 보내기</h3><span class="when">약속한 날</span></div>
+ <ul class="do"><li>고객 카드 → [견적서 만들기] → 공정별 금액</li><li>보내고 [견적 보냄]</li></ul>
+ <div class="tools"><span class="tool">견적서</span><span class="tool wip">단가표 · 준비 중</span></div>
+ <a class="go sub" href="docs.html#quote" target="_top">견적서 양식 보기 ›</a></div>
+<div class="step soon" id="s11" style="--c:#b39ddb"><div class="top"><div class="ic">✍️</div><h3>계약·공사</h3><span class="when">계약 후</span></div>
+ <ul class="do"><li>계약서 작성, 공정표 공유</li></ul>
+ <div class="tools"><span class="tool wip">계약서 · 준비 중</span><span class="tool wip">공정표 · 준비 중</span></div></div>
+<div class="step" id="s12" style="--c:#b39ddb"><div class="top"><div class="ic">🔁</div><h3>보류 고객 다시 연락</h3><span class="when">재접촉일</span></div>
+ <ul class="do"><li>보류 이유와 "다시 가능 조건" 적어 두기</li><li>재접촉 예정일에 앱이 알려 줌</li></ul>
+ <div class="tools"><span class="tool">앱 보류 탭</span></div></div>
+
+<div class="daily"><h3>⏰ 매일 반복</h3><table>
+ <tr><td>아침 8시</td><td>이메일 브리핑: 오늘 전화할 고객, 보낼 자료, 재접촉</td></tr>
+ <tr><td>알림 올 때</td><td>🔔 새 문의 → 30분 안 전화 / 📝 진단서 → 오늘 2차 전화</td></tr>
+ <tr><td>하루 끝</td><td>앱 "오늘 할 일"이 비었는지 확인</td></tr></table></div>
+</div></body></html>

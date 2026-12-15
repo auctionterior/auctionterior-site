@@ -84,5 +84,6 @@ details.tpl div,.tpl>div{white-space:pre-wrap;margin-top:6px}
 .pushcard b{font-size:15px}
 .pushcard .ghost{margin-top:8px}
 .pushcard .tpl{white-space:pre-wrap}
-.switch{display:flex;gap:6px;margin:0 0 12px}.switch button{flex:1;padding:10px;border-radius:10px;border:1px solid #3a3631;background:transparent;color:inherit;font:inherit}.switch button.on{background:#c8a67a;color:#1c1a18;border-color:#c8a67a;font-weight:600}
-#office{padding:0!important;margin:0}#officeFrame{display:block;width:100%;height:calc(100vh - 56px);height:calc(100dvh - 56px);border:0;background:#fff}
+.switch{display:flex;gap:6px;margin:0 0 12px}.switch button{flex:1;padding:10px 4px;white-space:nowrap;font-size:14px!important;border-radius:10px;border:1px solid #3a3631;background:transparent;color:inherit;font:inherit}.switch button.on{background:#c8a67a;color:#1c1a18;border-color:#c8a67a;font-weight:600}
+#office,#flow{padding:0!important;margin:0}#officeFrame,#flowFrame{display:block;width:100%;height:calc(100vh - 56px);height:calc(100dvh - 56px);border:0;background:#fff}
+.aiready{display:block;background:#3a2f22;border:1px solid #c8a67a;border-radius:12px;padding:10px 12px;margin:6px 0 10px;color:#f4ece0;text-decoration:none}.aiready b{color:#e3c08b}.aiready span{display:block;font-size:12.5px;color:#c9bba8;margin-top:2px}

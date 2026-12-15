@@ -50,8 +50,8 @@ function next(it){
  if(dg==='다시 보냄')return {t:'진단서 마지막 대기',w:'이틀 지나도 없으면 정리합니다. 쓴 고객에게 시간을 쓰세요',b:[{label:'작성 완료',f:{'사전진단서':'작성 완료'}},{label:'통화로 대신함',f:{'사전진단서':'통화로 대신'}},{label:'정리(보류)',f:{상태:'보류','보류·종료사유':'진단서 안 씀',재접촉예정일:addDays(today(),30)}}]};
  if((it['2차전화']||'안 함')==='안 함')return {t:'2차 전화 · 진단서 확인하고 미팅 잡기',w:'진단서 받은 날 안에 · 먼저 확인 문자',b:[{label:'확인 문자',sms:'diagThanks'},{kind:'tel'},{kind:'date',label:'미팅 확정',f:{'2차전화':'완료',상태:'미팅 예정'},sms:'meetConfirm'}],talk:1};
  const md=it.미팅일;
- if((it.자료1||'안 보냄')==='안 보냄')return {t:'자료① 현장 사전분석 보내기',w:md?'미팅 4일 전 ('+addDays(md,-4)+')':'미팅 4일 전',b:[{kind:'doc',doc:'report',label:'사전분석 만들기'},{label:'보냄',f:{자료1:'보냄'},sms:'doc1'},{label:'생략',f:{자료1:'생략'}}]};
- if((it.자료2||'안 보냄')==='안 보냄')return {t:'자료② 예산 제안서 보내기',w:(md?'미팅 2일 전 ('+addDays(md,-2)+') · ':'')+'세 가지 안 + 사례 3곳 + 안 해도 되는 공사',b:[{kind:'doc',doc:'budget',label:'예산 제안서 만들기'},{label:'보냄',f:{자료2:'보냄'},sms:'doc2'},{label:'생략',f:{자료2:'생략'}}]};
+ if((it.자료1||'안 보냄')==='안 보냄')return {t:'자료① 현장 사전분석 보내기',w:md?'미팅 4일 전 ('+addDays(md,-4)+')':'미팅 4일 전',b:[{kind:'doc',doc:'report',label:it.AI분석초안?'🤖 AI 초안 확인하기':'사전분석 만들기'},{label:'보냄',f:{자료1:'보냄'},sms:'doc1'},{label:'생략',f:{자료1:'생략'}}]};
+ if((it.자료2||'안 보냄')==='안 보냄')return {t:'자료② 예산 제안서 보내기',w:(md?'미팅 2일 전 ('+addDays(md,-2)+') · ':'')+'세 가지 안 + 사례 1곳 + 안 해도 되는 공사',b:[{kind:'doc',doc:'budget',label:it.AI분석초안?'🤖 AI 초안 확인하기':'예산 제안서 만들기'},{label:'보냄',f:{자료2:'보냄'},sms:'doc2'},{label:'생략',f:{자료2:'생략'}}]};
  if((it.전날안내||'안 함')==='안 함'&&s==='미팅 예정')return {t:'미팅 전날 안내 문자',w:md?'미팅 전날 오전 ('+addDays(md,-1)+')':'미팅 전날 오전',b:[{label:'안내 문자',f:{전날안내:'완료'},sms:'dayBefore'}]};
  if(s==='미팅 전'||s==='미팅 예정')return {t:'미팅하기',w:(md?dateKo(md)+' · ':'')+'고객이 제일 걱정한 것부터 이야기하세요'+(it.제일걱정?': "'+it.제일걱정+'"':''),b:[{kind:'doc',doc:'check',label:'현장 진단표'},{label:'미팅 끝남',f:{상태:'미팅 완료'},log:'미팅 완료'},{label:'미팅 불참',f:{상태:'보류','보류·종료사유':'미팅 불참'}}]};
  if(s==='미팅 완료')return {t:'견적서 보내기',w:'약속한 날짜까지',b:[{kind:'doc',doc:'quote',label:'견적서 만들기'},{label:'견적 보냄',f:{상태:'견적발송',견적발송일:today()},sms:'quoteSent'}]};
@@ -79,7 +79,7 @@ function sample(){const d=n=>addDays(today(),-n);const t=(n,h)=>d(n)+' '+h;const
  {...B,접수번호:'D1',접수일시:t(0,'10:12'),등급:'A',등급근거:'예산 3천~5천만원 · 시기 1~3개월 이내 · 지역 용인시 수지구',성함:'김민지',연락처:'010-1234-5678',공간:'아파트',시공범위:'전체 리모델링',평수:'32','단지·현장명':'풍덕천 OO아파트 32평',지역:'용인시 수지구',예산:'3천~5천만원',희망시기:'1~3개월 이내',알게된경로:'네이버 검색',연락가능시간:'오후 3시~6시',현장상태:'현재 거주 중',현장방문가능:'토요일 오전',참고자료:'https://www.instagram.com/p/example',문의내용:'준공 20년 된 아파트 전체 리모델링 원해요. 2월 말 입주 예정입니다.',연락기록:''},
  {...B,'1차전화':'부재중 1',첫연락일시:t(1,'09:30'),마지막연락일:d(1),접수번호:'D2',접수일시:t(1,'08:40'),등급:'B',등급근거:'예산 1천~3천만원 · 시기 3~6개월 이내',성함:'이정우',연락처:'010-2222-3333',공간:'빌라·주택',시공범위:'부분 시공',평수:'18',지역:'남양주시 와부읍',예산:'1천~3천만원',희망시기:'3~6개월 이내',알게된경로:'인스타그램',문의내용:'주방이랑 욕실만 바꾸고 싶어요.',연락기록:d(1).slice(5)+' 부재중 · 문자①'},
  {...B,'1차전화':'통화 완료','사전진단서':'작성 완료',유효문의:'예',첫연락일시:t(2,'15:40'),마지막연락일:d(1),접수번호:'D3',접수일시:t(2,'15:20'),등급:'A',등급근거:'예산 5천만~1억원 · 시기 1개월 이내',성함:'박서연',연락처:'010-4444-5555',공간:'카페·음식점',시공범위:'전체 리모델링',평수:'25','단지·현장명':'정자동 OO상가 1층 25평',지역:'성남시 분당구',예산:'5천만~1억원',희망시기:'1개월 이내',알게된경로:'네이버 블로그',문의내용:'디저트 카페 창업, 3월 오픈 목표',제일걱정:'오픈이 밀려서 월세만 나가는 것',중요한곳:'바·제조 동선 / 간판',예산메모:'7천 전후, 집기 별도',안해도되는것:'직원 휴게 공간 마감',진단서답변:'오픈 목표일: 2027-03-02\n급배기 확인: 아직 안 함\n이전 업종: 휴대폰 매장',연락기록:d(1).slice(5)+' 고객이 사전진단서 작성\n'+d(2).slice(5)+' 1차 통화 · 진단서 링크 보냄'},
- {...B,'1차전화':'통화 완료','사전진단서':'작성 완료','2차전화':'완료',자료1:'보냄',상태:'미팅 예정',유효문의:'예',미팅일:addDays(today(),2),첫연락일시:t(6,'19:20'),마지막연락일:d(1),접수번호:'D4',접수일시:t(6,'19:05'),등급:'A',등급근거:'예산 3천~5천만원 · 시기 1~3개월 이내',성함:'최윤호',연락처:'010-6666-7777',공간:'아파트',시공범위:'전체 리모델링',평수:'34','단지·현장명':'별내 OO마을 34평',지역:'남양주시 별내동',예산:'3천~5천만원',희망시기:'1~3개월 이내',알게된경로:'지인 소개',제일걱정:'처음엔 싸게 부르고 공사 중에 추가금이 계속 붙는 것',중요한곳:'주방 / 수납',안해도되는것:'거실 아트월',약속내용:'예산 3안 + 사례 3곳 보내기',약속기한:today(),연락기록:d(1).slice(5)+' 사전분석 보냄\n'+d(4).slice(5)+' 2차 통화 · 미팅 확정'},
+ {...B,'1차전화':'통화 완료','사전진단서':'작성 완료','2차전화':'완료',자료1:'보냄',상태:'미팅 예정',유효문의:'예',미팅일:addDays(today(),2),첫연락일시:t(6,'19:20'),마지막연락일:d(1),접수번호:'D4',접수일시:t(6,'19:05'),등급:'A',등급근거:'예산 3천~5천만원 · 시기 1~3개월 이내',성함:'최윤호',연락처:'010-6666-7777',공간:'아파트',시공범위:'전체 리모델링',평수:'34','단지·현장명':'별내 OO마을 34평',지역:'남양주시 별내동',예산:'3천~5천만원',희망시기:'1~3개월 이내',알게된경로:'지인 소개',제일걱정:'처음엔 싸게 부르고 공사 중에 추가금이 계속 붙는 것',중요한곳:'주방 / 수납',안해도되는것:'거실 아트월',약속내용:'예산 3안 + 사례 1곳 보내기',약속기한:today(),연락기록:d(1).slice(5)+' 사전분석 보냄\n'+d(4).slice(5)+' 2차 통화 · 미팅 확정'},
  {...B,'1차전화':'통화 완료','사전진단서':'작성 완료','2차전화':'완료',자료1:'보냄',자료2:'보냄',전날안내:'완료',상태:'견적발송',유효문의:'예',견적발송일:d(3),'견적금액(만원)':'4200',첫연락일시:t(14,'11:10'),마지막연락일:d(3),접수번호:'D5',접수일시:t(14,'11:00'),등급:'A',등급근거:'예산 3천~5천만원',성함:'한지수',연락처:'010-1111-0000',공간:'아파트',시공범위:'전체 리모델링',평수:'28',지역:'용인시 기흥구',예산:'3천~5천만원',희망시기:'1개월 이내',알게된경로:'네이버 블로그',연락기록:d(3).slice(5)+' 견적서 보냄'},
  {...B,'1차전화':'통화 완료',상태:'보류',유효문의:'예','보류·종료사유':'집 계약(매매·임대) 전',다시가능조건:'매매 잔금 끝나면',재접촉예정일:today(),재접촉횟수:'0',첫연락일시:t(30,'14:00'),마지막연락일:d(30),접수번호:'D6',접수일시:t(30,'13:30'),등급:'B',등급근거:'예산 미정',성함:'정하늘',연락처:'010-8888-9999',공간:'아파트',평수:'24',지역:'하남시 미사동',예산:'미정',희망시기:'3~6개월 이내',알게된경로:'유튜브',연락기록:d(30).slice(5)+' 통화 · 매매 끝나면 다시'},
  {...B,'1차전화':'통화 완료','사전진단서':'작성 완료','2차전화':'완료',자료1:'보냄',자료2:'보냄',전날안내:'완료',상태:'계약',유효문의:'예','계약금액(만원)':'4050',접수번호:'D7',접수일시:t(25,'10:00'),등급:'A',성함:'오세진',연락처:'010-3333-1111',공간:'아파트',평수:'32',지역:'성남시 판교',예산:'3천~5천만원',알게된경로:'네이버 검색',연락기록:d(10).slice(5)+' 계약'},
@@ -92,7 +92,7 @@ function demoApi(action,{id,fields,log}={}){
 }
 
 /* ---------- 화면 전환 ---------- */
-function show(v,title){['login','list','detail','form','office'].forEach(x=>$(x).hidden=x!==v);$('title').textContent=title||'고객관리';$('back').hidden=v==='list'||v==='login';$('refresh').hidden=v!=='list';$('add').hidden=v!=='list';window.scrollTo(0,0)}
+function show(v,title){['login','list','detail','form','office','flow'].forEach(x=>$(x).hidden=x!==v);$('title').textContent=title||'고객관리';$('back').hidden=v==='list'||v==='login';$('refresh').hidden=v!=='list';$('add').hidden=v!=='list';window.scrollTo(0,0)}
 $('back').onclick=()=>{history.state?history.back():(show('list'),renderList())};
 window.onpopstate=()=>{show('list');renderList()};
 function go(v,title){history.pushState({v},'');show(v,title)}
@@ -116,6 +116,7 @@ function renderList(){
  $('items').querySelectorAll('.item').forEach(b=>b.onclick=()=>openDetail(b.dataset.id));
 }
 $('toOffice').onclick=()=>{const f=$('officeFrame');f.src='office.html?t='+Date.now();go('office','사무실 현황')};
+$('toFlow').onclick=()=>{const f=$('flowFrame');if(!f.src)f.src='flow.html';go('flow','업무 진행 순서')};
 $('q').oninput=renderList;$('refresh').onclick=()=>load(true);
 
 /* ---------- 상세 ---------- */
@@ -144,11 +145,11 @@ function renderDetail(){const it=cur,root=$('detail'),n=next(it);
   <label>제일 걱정하는 것 <small class="muted">(고객이 한 말 그대로. 미팅 첫마디가 됩니다)</small><textarea data-f="제일걱정" rows="2">${esc(it.제일걱정||'')}</textarea></label>
   <label>안 해도 된다고 한 것${inp('안해도되는것',it.안해도되는것,'예: 거실 아트월')}</label>
   ${it.진단서답변?`<details class="tpl" open><summary>고객이 쓴 사전진단서</summary><div>${esc(it.진단서답변)}</div></details>`:''}</div>
- <div class="card pad"><h3>우리가 한 약속</h3><label>무엇을${inp('약속내용',it.약속내용,'예: 예산 3안 + 사례 3곳 보내기')}</label><label>언제까지 <small class="muted">(그날이 되면 오늘 할 일 맨 위로)</small>${inp('약속기한',it.약속기한,'','date')}</label>${it.약속내용?'<button class="ghost" id="kept">약속 지켰음 ✓</button>':''}</div>
+ <div class="card pad"><h3>우리가 한 약속</h3><label>무엇을${inp('약속내용',it.약속내용,'예: 예산 3안 + 사례 1곳 보내기')}</label><label>언제까지 <small class="muted">(그날이 되면 오늘 할 일 맨 위로)</small>${inp('약속기한',it.약속기한,'','date')}</label>${it.약속내용?'<button class="ghost" id="kept">약속 지켰음 ✓</button>':''}</div>
  <div class="card pad"><h3>연락 기록</h3><div class="quick">${['통화함','부재중','문자 보냄','카톡 보냄','현장 실측','계약금 입금'].map(q=>`<button data-q="${q}">${q}</button>`).join('')}</div>
   <div class="logrow"><input id="logText" placeholder="통화 내용을 짧게"><button class="primary" id="logAdd">저장</button></div>
   <ul class="log">${logs.map(l=>`<li>${esc(l)}</li>`).join('')||'<li class="muted">아직 기록이 없습니다.</li>'}</ul></div>
- <div class="card pad"><h3>고객에게 보낼 자료</h3><div class="docs"><a href="docs.html#report" data-doc="1"><b>①</b>현장 사전분석</a><a href="docs.html#budget" data-doc="1"><b>②</b>예산 제안서</a><a href="docs.html#check" data-doc="1"><b>🔍</b>현장 진단표</a><a href="docs.html#quote" data-doc="1"><b>🧾</b>견적서</a><a href="${esc(diagUrl(it))}" target="_blank"><b>📝</b>사전진단서</a></div><p class="muted">이 고객 정보가 자동으로 채워집니다.</p></div>
+ <div class="card pad"><h3>고객에게 보낼 자료</h3>${it.AI분석초안?`<a class="aiready" href="docs.html#report" data-doc="1">🤖 <b>AI가 자료①·② 초안을 써 뒀어요</b><span>확인·수정 → 고객용 보기 → 🔗 고객 링크로 보내기</span></a>`:''}<div class="docs"><a href="docs.html#report" data-doc="1"><b>①</b>현장 사전분석</a><a href="docs.html#budget" data-doc="1"><b>②</b>예산 제안서</a><a href="docs.html#check" data-doc="1"><b>🔍</b>현장 진단표</a><a href="docs.html#quote" data-doc="1"><b>🧾</b>견적서</a><a href="${esc(diagUrl(it))}" target="_blank"><b>📝</b>사전진단서</a></div><p class="muted">이 고객 정보가 자동으로 채워집니다.</p></div>
  <div class="card pad"><h3>단계 직접 고치기</h3><div class="two">
   <label>상태<select data-f="상태">${STATUS.map(s=>`<option${s===it.상태?' selected':''}>${s}</option>`).join('')}</select></label><label>등급<select data-f="등급">${['A','B','C'].map(s=>`<option${s===it.등급?' selected':''}>${s}</option>`).join('')}</select></label>
   <label>유효문의 <small class="muted">(우리 기준에 맞나)</small>${sel('유효문의',it.유효문의)}</label><label>1차 전화${sel('1차전화',it['1차전화'])}</label>
