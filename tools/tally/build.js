@@ -8,8 +8,8 @@ const html=s=>esc(s).replace(/\n/g,'<br>');
 const GOLD='#A8865A',GREY='#8A8178';
 function build(P,title,img){
  const B=[];const add=(type,groupType,payload,g)=>B.push({uuid:u(),type,groupUuid:g||u(),groupType,payload});
- let pages=0;
- const brk=label=>{add('PAGE_BREAK','PAGE_BREAK',{index:pages,isFirst:pages===0,isLast:false,isQualifiedForThankYouPage:false,button:{label:label||'다음'}});pages++};
+ let pages=0;const labels=[];
+ const brk=label=>{labels.push(label||'다음');add('PAGE_BREAK','PAGE_BREAK',{index:pages,isFirst:pages===0,isLast:false,isQualifiedForThankYouPage:false,button:{label:label||'다음'}});pages++};
  const eyebrow=t=>add('TEXT','TEXT',{html:'<span style="color:'+GOLD+'"><b>'+esc(t)+'</b></span>'});
  const opts=(type,gt,o,req)=>{const g=u();o.forEach((t,i)=>add(type,gt,{index:i,isFirst:i===0,isLast:i===o.length-1,text:t,isRequired:!!req},g))};
  const q=(text,d)=>{add('TITLE','QUESTION',{html:esc(text)});if(d)add('TEXT','TEXT',{html:'<span style="color:'+GREY+'">'+html(d)+'</span>'})};
@@ -42,7 +42,9 @@ function build(P,title,img){
  });
  // 마지막 페이지 나누기 뒤에 질문이 없으면 지움
  for(let i=B.length-1;i>=0;i--){if(B[i].type==='PAGE_BREAK'){if(i===B.length-1){B.splice(i,1);pages--}break}}
- const pb=B.filter(b=>b.type==='PAGE_BREAK');pb.forEach((b,i)=>{b.payload.index=i;b.payload.isFirst=i===0;b.payload.isLast=i===pb.length-1});
+ const pb=B.filter(b=>b.type==='PAGE_BREAK');labels.push('제출하기');
+ // 탈리는 페이지 나누기 i의 글자를 (i+2)번째 페이지 버튼에 씁니다. 첫 페이지 버튼은 편집기에서 따로 정합니다.
+ pb.forEach((b,i)=>{b.payload.index=i;b.payload.isFirst=i===0;b.payload.isLast=i===pb.length-1;b.payload.button={label:labels[i+1]}});
  return B;
 }
 process.stdout.write(JSON.stringify({home:build(HOME,'사전진단서',IMG&&IMG+'home.jpg'),shop:build(SHOP,'매장 사전진단서',IMG&&IMG+'shop.jpg')}));
