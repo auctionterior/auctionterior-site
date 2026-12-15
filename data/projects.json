@@ -1,5 +1,44 @@
 [
   {
+    "id": "seonhwa-house",
+    "title": "선화동 주택",
+    "coverIndex": 4,
+    "coverCandidates": [
+      8,
+      9,
+      22
+    ],
+    "category": "residential",
+    "area": "선화동",
+    "description": "",
+    "photos": [
+      "uploads/seonhwa-house-00.jpg",
+      "uploads/seonhwa-house-01.jpg",
+      "uploads/seonhwa-house-02.jpg",
+      "uploads/seonhwa-house-03.jpg",
+      "uploads/seonhwa-house-04.jpg",
+      "uploads/seonhwa-house-05.jpg",
+      "uploads/seonhwa-house-06.jpg",
+      "uploads/seonhwa-house-07.jpg",
+      "uploads/seonhwa-house-08.jpg",
+      "uploads/seonhwa-house-09.jpg",
+      "uploads/seonhwa-house-10.jpg",
+      "uploads/seonhwa-house-11.jpg",
+      "uploads/seonhwa-house-12.jpg",
+      "uploads/seonhwa-house-13.jpg",
+      "uploads/seonhwa-house-14.jpg",
+      "uploads/seonhwa-house-15.jpg",
+      "uploads/seonhwa-house-16.jpg",
+      "uploads/seonhwa-house-17.jpg",
+      "uploads/seonhwa-house-18.jpg",
+      "uploads/seonhwa-house-19.jpg",
+      "uploads/seonhwa-house-20.jpg",
+      "uploads/seonhwa-house-21.jpg",
+      "uploads/seonhwa-house-22.jpg"
+    ],
+    "published": true
+  },
+  {
     "id": "sangbong-womens-clinic",
     "title": "상봉동 여성병원",
     "coverIndex": 17,
@@ -189,45 +228,6 @@
       "uploads/byeollae-switchen-15.jpg",
       "uploads/byeollae-switchen-16.jpg",
       "uploads/byeollae-switchen-17.jpg"
-    ],
-    "published": true
-  },
-  {
-    "id": "seonhwa-house",
-    "title": "선화동 주택",
-    "coverIndex": 4,
-    "coverCandidates": [
-      8,
-      9,
-      22
-    ],
-    "category": "residential",
-    "area": "선화동",
-    "description": "",
-    "photos": [
-      "uploads/seonhwa-house-00.jpg",
-      "uploads/seonhwa-house-01.jpg",
-      "uploads/seonhwa-house-02.jpg",
-      "uploads/seonhwa-house-03.jpg",
-      "uploads/seonhwa-house-04.jpg",
-      "uploads/seonhwa-house-05.jpg",
-      "uploads/seonhwa-house-06.jpg",
-      "uploads/seonhwa-house-07.jpg",
-      "uploads/seonhwa-house-08.jpg",
-      "uploads/seonhwa-house-09.jpg",
-      "uploads/seonhwa-house-10.jpg",
-      "uploads/seonhwa-house-11.jpg",
-      "uploads/seonhwa-house-12.jpg",
-      "uploads/seonhwa-house-13.jpg",
-      "uploads/seonhwa-house-14.jpg",
-      "uploads/seonhwa-house-15.jpg",
-      "uploads/seonhwa-house-16.jpg",
-      "uploads/seonhwa-house-17.jpg",
-      "uploads/seonhwa-house-18.jpg",
-      "uploads/seonhwa-house-19.jpg",
-      "uploads/seonhwa-house-20.jpg",
-      "uploads/seonhwa-house-21.jpg",
-      "uploads/seonhwa-house-22.jpg"
     ],
     "published": true
   },
