@@ -10,7 +10,8 @@ const STATS = '월별통계';
 const COLS = ['접수번호','접수일시','등급','등급근거','유효문의','상태','성함','연락처','공간','시공범위','평수','지역','단지·현장명','예산','희망시기','알게된경로','문의내용',
   '1차전화','사전진단서','2차전화','자료1','자료2','전날안내','첫연락일시','마지막연락일','미팅일','후속미팅일',
   '예산메모','중요한곳','제일걱정','안해도되는것','약속내용','약속기한',
-  '견적발송일','견적금액(만원)','계약금액(만원)','보류·종료사유','다시가능조건','재접촉예정일','재접촉횟수','재접촉결과','연락기록','진단서답변','메모','후속알림','개인정보동의','접수페이지'];
+  '견적발송일','견적금액(만원)','계약금액(만원)','보류·종료사유','다시가능조건','재접촉예정일','재접촉횟수','재접촉결과','연락기록','진단서답변','메모','후속알림','개인정보동의','접수페이지',
+  '이메일','연락가능시간','현장상태','소유형태','선호스타일','입주·완료일','현장방문가능','타업체상담','참고자료'];
 const STATUS = ['미팅 전','미팅 예정','미팅 완료','견적발송','계약','보류','종료'];
 const LISTS = {
   '유효문의': ['판단대기','예','아니오'],
@@ -25,12 +26,17 @@ const LISTS = {
 };
 const DATES = ['견적발송일','재접촉예정일','마지막연락일','미팅일','후속미팅일','약속기한'];
 const READONLY = ['접수번호','접수일시','등급근거','첫연락일시','연락기록','진단서답변','후속알림','개인정보동의','접수페이지'];
+const SITE_DEFAULT = 'https://auctionterior.co.kr';
+// 대표님 구글폼 '옥션테리어하우징 인테리어 상담 신청서' (편집 주소의 /d/ 뒤 값)
+const FORM_DEFAULT = '1WST33Oc91U-JoNbsZfrhPFrbKcIeGLNLbd8oPbuUppM';
 const C = Object.fromEntries(COLS.map((n, i) => [n, i + 1]));
 const TZ = 'Asia/Seoul';
 
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('문의관리')
     .addItem('처음 설정하기', 'setup')
+    .addItem('구글폼 연결하기', 'linkForm')
+    .addItem('구글폼 기존 응답 가져오기', 'importForm')
     .addItem('알림 이메일 바꾸기', 'changeEmail')
     .addItem('연결 비밀값 다시 보기', 'showSecret')
     .addItem('테스트 문의 1건 넣기', 'testInquiry')
@@ -72,6 +78,7 @@ function setup() {
   }
   ScriptApp.getProjectTriggers().forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('dailyCheck').timeBased().atHour(8).everyDays(1).inTimezone(TZ).create();
+  if (p.getProperty('FORM_ID')) formTrigger(p.getProperty('FORM_ID'));
   monthlyStats();
   showSecret();
 }
@@ -130,17 +137,21 @@ function saveInquiry(d) {
   set('평수', clean(d.size, 10)); set('지역', clean(d.region, 40)); set('단지·현장명', clean(d.place, 60)); set('예산', clean(d.budget)); set('희망시기', clean(d.timing));
   set('알게된경로', clean(d.source)); set('문의내용', clean(d.message, 2000)); set('개인정보동의', clean(d.agree));
   set('접수페이지', clean(d.page, 100));
+  set('이메일', clean(d.email, 80)); set('연락가능시간', clean(d.callTime, 80)); set('현장상태', clean(d.siteState, 40)); set('소유형태', clean(d.own, 40));
+  set('선호스타일', clean(d.style, 120)); set('입주·완료일', clean(d.end, 20)); set('현장방문가능', clean(d.visit, 200)); set('타업체상담', clean(d.other, 60)); set('참고자료', clean(d.refs, 1000));
+  if (d.worry) set('제일걱정', clean(d.worry, 1000)); if (d.must) set('중요한곳', clean(d.must, 1000));
   Object.keys(LISTS).forEach(k => set(k, LISTS[k][0]));
   if (d.manual) { set('개인정보동의', '전화 상담(구두)'); set('접수페이지', '앱 직접 입력'); set('연락기록', stamp() + ' 앱에서 직접 등록'); }
   sh.appendRow(row);
-  if (!d.manual) notifyNew(d, gr, id);
+  if (!d.manual && !d.quiet) notifyNew(d, gr, id);
   return id;
 }
 
 /** A/B/C 자동 분류 (초안: 대표님 기준에 맞게 바꾸면 됨) */
 function grade(d) {
   const b = String(d.budget || ''), t = String(d.timing || ''), r = String(d.region || '');
-  const budget = /1억|5천만~1억|3천~5천/.test(b) ? 'high' : /1천~3천/.test(b) ? 'mid' : /미만/.test(b) ? 'low' : 'unknown';
+  const budget = /미만/.test(b) ? 'low' : /1억|5천만~1억|3천~5천|3,000만~5,000만|5,000만~8,000만|8,000만/.test(b) ? 'high'
+    : /1천~3천|1,000만~2,000만|2,000만~3,000만/.test(b) ? 'mid' : 'unknown';
   const timing = /1개월 이내|1~3개월/.test(t) ? 'soon' : /3~6개월/.test(t) ? 'mid' : 'late';
   const far = /부산|대구|대전|울산|세종|강원|충북|충남|충청|전북|전남|전라|경북|경남|경상|제주/.test(r);
   const why = ['예산 ' + (b || '-'), '시기 ' + (t || '-'), far ? '먼 지역' : '지역 ' + (r || '-')];
@@ -164,9 +175,10 @@ function notifyNew(d, gr, id) {
     '등급 ' + gr.grade + ' · ' + action, gr.reason, '',
     '성함: ' + d.name, '연락처: ' + d.phone, '공간: ' + d.space + (d.scope ? ' · ' + d.scope : ''),
     '평수: ' + (d.size || '-'), '지역: ' + d.region + (d.place ? ' · ' + d.place : ''), '예산: ' + d.budget, '희망시기: ' + d.timing,
-    '알게된 경로: ' + (d.source || '-'), '', '문의 내용:', d.message || '-', '',
+    '알게된 경로: ' + (d.source || '-')].concat(d.callTime ? ['통화 가능: ' + d.callTime] : [], d.siteState ? ['현장 상태: ' + d.siteState] : [], d.other ? ['다른 업체: ' + d.other] : [], [
+    '', '문의 내용:', d.message || '-', '',
     '전화 걸기 전 3분: 준공연도, 관리규정, 비슷한 우리 시공사례 확인', '고객관리 앱: https://auctionterior.co.kr/crm.html', '접수번호 ' + id,
-  ];
+  ]);
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const html = '<div style="font-family:sans-serif;font-size:15px;line-height:1.7">'
     + '<p><a href="tel:' + tel + '" style="display:inline-block;background:#3f8a55;color:#fff;padding:12px 18px;text-decoration:none;font-weight:bold;border-radius:8px">📞 ' + esc(d.phone) + ' 전화하기</a></p>'
@@ -205,6 +217,113 @@ function saveDiag(d) {
   const name = sh.getRange(row, C['성함']).getValue();
   mail('[진단서 도착] ' + name + ' 님 · 오늘 안에 2차 전화', name + ' 님이 사전진단서를 작성했습니다.\n\n제일 걱정: ' + (a['가장 피하고 싶은 일'] || '-') + '\n\n' + text + '\n\n고객관리 앱: https://auctionterior.co.kr/crm.html');
   return String(sh.getRange(row, 1).getValue());
+}
+
+/* ---------- 구글폼 상담 신청서 ---------- */
+// 질문 제목에 들어 있는 낱말로 칸을 찾습니다. 폼에서 질문 문구를 조금 바꿔도 낱말이 남아 있으면 그대로 됩니다.
+const FORM_MAP = [
+  [/성함|이름/, 'name'], [/연락처|전화번호|휴대폰/, 'phone'], [/이메일/, 'email'], [/연락.*시간대|통화.*시간/, 'callTime'],
+  [/경로|알게/, 'source'], [/주소/, 'address'], [/건물.*유형|공간.*유형/, 'space'], [/평수|면적/, 'size'],
+  [/현장.*상태/, 'siteState'], [/소유|계약 형태/, 'own'], [/공사 종류|공사.*선택/, 'scope'], [/철거|변경하고/, 'demo'],
+  [/스타일/, 'style'], [/불편|개선/, 'worry'], [/꼭 반영|반영하고/, 'must'], [/예산/, 'budget'], [/시작일/, 'start'],
+  [/입주일|끝나야/, 'end'], [/방문/, 'visit'], [/다른.*업체/, 'other'], [/사진|영상|링크/, 'refs'], [/추가 문의|문의사항/, 'message'],
+  [/개인정보/, 'agree'],
+];
+
+function formId(v) { const m = String(v || '').match(/\/d\/(?:e\/)?([\w-]{20,})/); return m ? m[1] : String(v || '').trim(); }
+
+function formTrigger(id) {
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'onFormSubmit').forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('onFormSubmit').forForm(id).onFormSubmit().create();
+}
+
+function linkForm() {
+  const ui = SpreadsheetApp.getUi();
+  const p = props();
+  const r = ui.prompt('구글폼 연결하기', '상담 신청서 구글폼의 편집 주소를 붙여넣으세요.\n(비워 두면 "옥션테리어하우징 인테리어 상담 신청서"를 연결합니다)', ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() !== ui.Button.OK) return;
+  const id = formId(r.getResponseText()) || FORM_DEFAULT;
+  const form = FormApp.openById(id);
+  p.setProperty('FORM_ID', id);
+  formTrigger(id);
+  const n = form.getResponses().length;
+  ui.alert('연결했습니다: ' + form.getTitle(), '이제 이 폼에 응답이 들어오면 바로 문의목록에 한 줄 생기고, 휴대폰 앱 알림과 메일이 갑니다.'
+    + (n ? '\n\n지금까지 들어온 응답이 ' + n + '건 있습니다. 메뉴 > 구글폼 기존 응답 가져오기로 옮길 수 있습니다(알림 없이).' : ''), ui.ButtonSet.OK);
+}
+
+/** 폼 응답 1건 → 문의목록에 넣을 값 */
+function formData(resp) {
+  const d = { page: '구글폼', formResp: resp.getId() };
+  resp.getItemResponses().forEach(ir => {
+    const title = ir.getItem().getTitle();
+    const hit = FORM_MAP.find(([re]) => re.test(title));
+    let v = ir.getResponse();
+    if (Array.isArray(v)) v = v.filter(Boolean).join(', ');
+    if (hit && !d[hit[1]]) d[hit[1]] = String(v == null ? '' : v).trim();
+  });
+  const addr = d.address || '';
+  const tok = addr.split(/\s+/).filter(Boolean);
+  d.region = tok.slice(0, 3).filter(t => /(도|시|군|구)$/.test(t)).join(' ') || tok.slice(0, 2).join(' ');
+  d.place = addr;
+  d.size = String(d.size || '').replace(/평\s*$/, '');
+  d.timing = timingOf(d.start, d.end);
+  d.agree = d.agree ? '동의(구글폼)' : '';
+  d.message = [d.demo && '[철거·변경] ' + d.demo, d.message].filter(Boolean).join('\n');
+  return d;
+}
+
+function timingOf(start, end) {
+  const s = start || end;
+  const when = [start && '시작 ' + start, end && '입주·완료 ' + end].filter(Boolean).join(' · ');
+  if (!s) return '미정';
+  const days = (new Date(s + 'T00:00:00+09:00') - new Date()) / 86400000;
+  const band = isNaN(days) ? '' : days <= 31 ? '1개월 이내' : days <= 92 ? '1~3개월 이내' : days <= 183 ? '3~6개월 이내' : '6개월 이후';
+  return [band, when && '(' + when + ')'].filter(Boolean).join(' ');
+}
+
+/** 폼에 응답이 들어올 때 자동 실행 (설치형 트리거) */
+function onFormSubmit(e) {
+  const d = formData(e.response);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  let id;
+  try { id = saveInquiry(d); markImported(d.formResp); } finally { lock.releaseLock(); }
+  const t = [d.space, d.size && d.size + '평', d.region].filter(Boolean).join(' · ');
+  sitePush('📞 새 상담 문의 · ' + d.name + ' 님', t + '\n예산 ' + (d.budget || '-') + ' · ' + d.timing + (d.source ? ' · ' + d.source : ''), 'inq-' + id);
+}
+
+function markImported(rid) {
+  const p = props();
+  const done = JSON.parse(p.getProperty('FORM_DONE') || '[]');
+  if (done.indexOf(rid) < 0) { done.push(rid); p.setProperty('FORM_DONE', JSON.stringify(done.slice(-3000))); }
+}
+
+/** 연결 전에 들어온 폼 응답을 알림 없이 옮기기 (같은 응답은 두 번 넣지 않음) */
+function importForm() {
+  const ui = SpreadsheetApp.getUi();
+  const id = props().getProperty('FORM_ID');
+  if (!id) { ui.alert('먼저 메뉴 > 구글폼 연결하기를 해 주세요.'); return; }
+  const done = JSON.parse(props().getProperty('FORM_DONE') || '[]');
+  let n = 0;
+  FormApp.openById(id).getResponses().forEach(r => {
+    if (done.indexOf(r.getId()) >= 0) return;
+    const d = formData(r); d.quiet = true;
+    saveInquiry(d); markImported(r.getId()); n++;
+    Utilities.sleep(1100); // 접수번호가 초 단위라 겹치지 않게
+  });
+  ui.alert(n ? n + '건을 문의목록으로 옮겼습니다.' : '새로 옮길 응답이 없습니다.');
+}
+
+/** 휴대폰 앱 알림: 홈페이지 서버(/api/notify)가 대신 보냅니다. */
+function sitePush(title, body, tag) {
+  const p = props();
+  try {
+    const r = UrlFetchApp.fetch((p.getProperty('SITE_URL') || SITE_DEFAULT) + '/api/notify', {
+      method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+      payload: JSON.stringify({ secret: p.getProperty('SECRET'), title, body, tag }),
+    });
+    if (r.getResponseCode() >= 300) console.error('앱 알림 실패', r.getResponseCode(), r.getContentText().slice(0, 200));
+  } catch (x) { console.error('앱 알림 실패', x); }
 }
 
 /* ---------- 앱(crm.html)용 ---------- */

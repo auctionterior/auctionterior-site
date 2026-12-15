@@ -81,6 +81,7 @@ body{font-weight:300}header{height:94px}.logo{color:#e6dac8;font-weight:500;lett
 .iq-submit{background:#c8a67a;color:#1c1a18;border:0;padding:18px;font:inherit;font-size:15px;font-weight:500;letter-spacing:.08em;cursor:pointer}
 .iq-submit:hover{background:#d8b98d}
 .iq-submit:disabled{opacity:.6;cursor:wait}
+.iq-cta{max-width:560px}.iq-cta .iq-submit{display:block;text-align:center;text-decoration:none}.iq-note{margin-top:14px;font-size:13px;color:#8a8278}.iq-note a{color:inherit}
 .iq-done{border:1px solid #6d5d4b;padding:40px 34px;background:#2c2925}
 .iq-done h3{font-size:26px;font-weight:300;color:#e5d9c9;margin:10px 0}
 .iq-done p{font-size:14px;line-height:2;color:#b1a697}

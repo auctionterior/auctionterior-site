@@ -20,6 +20,7 @@ const tel=s=>String(s||'').replace(/[^0-9]/g,'');
 const isShop=it=>/상가|카페|음식|사무|매장/.test(it.공간||'');
 const WK='일월화수목금토';
 const dateKo=s=>{if(!s)return '〔날짜〕';const d=new Date(String(s).slice(0,10)+'T00:00:00');return (d.getMonth()+1)+'월 '+d.getDate()+'일('+WK[d.getDay()]+')'};
+const linkify=v=>esc(v).replace(/https?:\/\/[^\s<]+/g,u=>`<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
 const place=it=>it['단지·현장명']||[it.지역,it.공간,it.평수&&it.평수+'평'].filter(Boolean).join(' ');
 const diagUrl=it=>location.origin+'/diag.html?k='+encodeURIComponent(it.접수번호)+(isShop(it)?'&t=shop':'');
 function fill(s,it){return s.replace(/\{이름\}/g,it.성함||'고객').replace(/\{회사\}/g,T.company).replace(/\{담당\}/g,T.staff).replace(/\{현장\}/g,place(it)||'문의하신 현장').replace(/\{링크\}/g,diagUrl(it)).replace(/\{미팅\}/g,dateKo(it.미팅일)+' 〔오후 2시〕')}
@@ -75,7 +76,7 @@ function urgency(it){
 /* ---------- 미리보기용 예시 고객 ---------- */
 function sample(){const d=n=>addDays(today(),-n);const t=(n,h)=>d(n)+' '+h;const B={'1차전화':'안 함','사전진단서':'안 보냄','2차전화':'안 함',자료1:'안 보냄',자료2:'안 보냄',전날안내:'안 함',유효문의:'판단대기',상태:'미팅 전'};
  return [
- {...B,접수번호:'D1',접수일시:t(0,'10:12'),등급:'A',등급근거:'예산 3천~5천만원 · 시기 1~3개월 이내 · 지역 용인시 수지구',성함:'김민지',연락처:'010-1234-5678',공간:'아파트',시공범위:'전체 리모델링',평수:'32','단지·현장명':'풍덕천 OO아파트 32평',지역:'용인시 수지구',예산:'3천~5천만원',희망시기:'1~3개월 이내',알게된경로:'네이버 검색',문의내용:'준공 20년 된 아파트 전체 리모델링 원해요. 2월 말 입주 예정입니다.',연락기록:''},
+ {...B,접수번호:'D1',접수일시:t(0,'10:12'),등급:'A',등급근거:'예산 3천~5천만원 · 시기 1~3개월 이내 · 지역 용인시 수지구',성함:'김민지',연락처:'010-1234-5678',공간:'아파트',시공범위:'전체 리모델링',평수:'32','단지·현장명':'풍덕천 OO아파트 32평',지역:'용인시 수지구',예산:'3천~5천만원',희망시기:'1~3개월 이내',알게된경로:'네이버 검색',연락가능시간:'오후 3시~6시',현장상태:'현재 거주 중',현장방문가능:'토요일 오전',참고자료:'https://www.instagram.com/p/example',문의내용:'준공 20년 된 아파트 전체 리모델링 원해요. 2월 말 입주 예정입니다.',연락기록:''},
  {...B,'1차전화':'부재중 1',첫연락일시:t(1,'09:30'),마지막연락일:d(1),접수번호:'D2',접수일시:t(1,'08:40'),등급:'B',등급근거:'예산 1천~3천만원 · 시기 3~6개월 이내',성함:'이정우',연락처:'010-2222-3333',공간:'빌라·주택',시공범위:'부분 시공',평수:'18',지역:'남양주시 와부읍',예산:'1천~3천만원',희망시기:'3~6개월 이내',알게된경로:'인스타그램',문의내용:'주방이랑 욕실만 바꾸고 싶어요.',연락기록:d(1).slice(5)+' 부재중 · 문자①'},
  {...B,'1차전화':'통화 완료','사전진단서':'작성 완료',유효문의:'예',첫연락일시:t(2,'15:40'),마지막연락일:d(1),접수번호:'D3',접수일시:t(2,'15:20'),등급:'A',등급근거:'예산 5천만~1억원 · 시기 1개월 이내',성함:'박서연',연락처:'010-4444-5555',공간:'카페·음식점',시공범위:'전체 리모델링',평수:'25','단지·현장명':'정자동 OO상가 1층 25평',지역:'성남시 분당구',예산:'5천만~1억원',희망시기:'1개월 이내',알게된경로:'네이버 블로그',문의내용:'디저트 카페 창업, 3월 오픈 목표',제일걱정:'오픈이 밀려서 월세만 나가는 것',중요한곳:'바·제조 동선 / 간판',예산메모:'7천 전후, 집기 별도',안해도되는것:'직원 휴게 공간 마감',진단서답변:'오픈 목표일: 2027-03-02\n급배기 확인: 아직 안 함\n이전 업종: 휴대폰 매장',연락기록:d(1).slice(5)+' 고객이 사전진단서 작성\n'+d(2).slice(5)+' 1차 통화 · 진단서 링크 보냄'},
  {...B,'1차전화':'통화 완료','사전진단서':'작성 완료','2차전화':'완료',자료1:'보냄',상태:'미팅 예정',유효문의:'예',미팅일:addDays(today(),2),첫연락일시:t(6,'19:20'),마지막연락일:d(1),접수번호:'D4',접수일시:t(6,'19:05'),등급:'A',등급근거:'예산 3천~5천만원 · 시기 1~3개월 이내',성함:'최윤호',연락처:'010-6666-7777',공간:'아파트',시공범위:'전체 리모델링',평수:'34','단지·현장명':'별내 OO마을 34평',지역:'남양주시 별내동',예산:'3천~5천만원',희망시기:'1~3개월 이내',알게된경로:'지인 소개',제일걱정:'처음엔 싸게 부르고 공사 중에 추가금이 계속 붙는 것',중요한곳:'주방 / 수납',안해도되는것:'거실 아트월',약속내용:'예산 3안 + 사례 3곳 보내기',약속기한:today(),연락기록:d(1).slice(5)+' 사전분석 보냄\n'+d(4).slice(5)+' 2차 통화 · 미팅 확정'},
@@ -84,8 +85,8 @@ function sample(){const d=n=>addDays(today(),-n);const t=(n,h)=>d(n)+' '+h;const
  {...B,'1차전화':'통화 완료','사전진단서':'작성 완료','2차전화':'완료',자료1:'보냄',자료2:'보냄',전날안내:'완료',상태:'계약',유효문의:'예','계약금액(만원)':'4050',접수번호:'D7',접수일시:t(25,'10:00'),등급:'A',성함:'오세진',연락처:'010-3333-1111',공간:'아파트',평수:'32',지역:'성남시 판교',예산:'3천~5천만원',알게된경로:'네이버 검색',연락기록:d(10).slice(5)+' 계약'},
  ]}
 function demoApi(action,{id,fields,log}={}){
- const save=()=>localStorage.setItem('crm-demo-v2',JSON.stringify(items));
- if(action==='list'){const s=localStorage.getItem('crm-demo-v2');return {ok:true,items:s?JSON.parse(s):sample()}}
+ const save=()=>localStorage.setItem('crm-demo-v3',JSON.stringify(items));
+ if(action==='list'){const s=localStorage.getItem('crm-demo-v3');return {ok:true,items:s?JSON.parse(s):sample()}}
  if(action==='update'){const it=items.find(x=>x.접수번호===id);Object.assign(it,fields);if(fields['1차전화']&&fields['1차전화']!=='안 함'&&!it.첫연락일시)it.첫연락일시=today();if(log){const n=new Date();it.연락기록=(String(n.getMonth()+1).padStart(2,'0')+'/'+String(n.getDate()).padStart(2,'0')+' '+String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0'))+' '+log+(it.연락기록?'\n'+it.연락기록:'')}save();return {ok:true,item:it}}
  if(action==='create'){const it={'1차전화':'안 함','사전진단서':'안 보냄','2차전화':'안 함',자료1:'안 보냄',자료2:'안 보냄',전날안내:'안 함',유효문의:'판단대기',...fields,접수번호:'N'+Date.now(),접수일시:today()+' '+new Date().toTimeString().slice(0,5),등급:'B',등급근거:'직접 등록',상태:'미팅 전',연락기록:'앱에서 직접 등록'};items.unshift(it);save();return {ok:true,id:it.접수번호}}
 }
@@ -155,7 +156,7 @@ function renderDetail(){const it=cur,root=$('detail'),n=next(it);
   <label>전날 안내${sel('전날안내',it.전날안내)}</label><label>마지막 연락${inp('마지막연락일',it.마지막연락일,'','date')}</label>
   <label>미팅일${inp('미팅일',it.미팅일,'','date')}</label><label>후속 미팅${inp('후속미팅일',it.후속미팅일,'','date')}</label></div></div>
  <div class="card pad"><h3>고객 정보</h3><div class="two"><label>단지·현장명${inp('단지·현장명',it['단지·현장명'],'예: OO아파트 101동')}</label><label>평수${inp('평수',it.평수)}</label></div>
-  <dl class="info"><dt>공간</dt><dd>${esc([it.공간,it.시공범위].filter(Boolean).join(' · '))}</dd><dt>지역</dt><dd>${esc(it.지역)}</dd><dt>예산</dt><dd>${esc(it.예산)}</dd><dt>희망시기</dt><dd>${esc(it.희망시기)}</dd><dt>문의 내용</dt><dd>${esc(it.문의내용||'-')}</dd><dt>등급 근거</dt><dd>${esc(it.등급근거||'-')}</dd></dl></div>
+  <dl class="info"><dt>공간</dt><dd>${esc([it.공간,it.시공범위].filter(Boolean).join(' · '))}</dd><dt>지역</dt><dd>${esc(it.지역)}</dd><dt>예산</dt><dd>${esc(it.예산)}</dd><dt>희망시기</dt><dd>${esc(it.희망시기)}</dd><dt>문의 내용</dt><dd>${esc(it.문의내용||'-')}</dd>${['연락가능시간','이메일','현장상태','소유형태','선호스타일','입주·완료일','현장방문가능','타업체상담','참고자료'].filter(k=>it[k]).map(k=>`<dt>${k}</dt><dd>${k==='참고자료'?linkify(it[k]):esc(it[k])}</dd>`).join('')}<dt>등급 근거</dt><dd>${esc(it.등급근거||'-')}</dd></dl></div>
  <div class="card pad"><h3>견적·결과</h3><div class="two"><label>견적금액(만원)${inp('견적금액(만원)',it['견적금액(만원)'])}</label><label>계약금액(만원)${inp('계약금액(만원)',it['계약금액(만원)'])}</label></div>
   <label>견적 보낸 날${inp('견적발송일',it.견적발송일,'','date')}</label>
   <label>보류·종료 이유${sel('보류·종료사유',it['보류·종료사유'])}</label>
