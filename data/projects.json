@@ -487,36 +487,6 @@
     "published": true
   },
   {
-    "id": "mokdong-3danji",
-    "title": "목동 3단지 아파트",
-    "coverIndex": 5,
-    "coverCandidates": [
-      0,
-      8,
-      10
-    ],
-    "category": "residential",
-    "area": "서울 목동",
-    "description": "",
-    "photos": [
-      "uploads/mokdong-3danji-00.jpg",
-      "uploads/mokdong-3danji-01.jpg",
-      "uploads/mokdong-3danji-02.jpg",
-      "uploads/mokdong-3danji-03.jpg",
-      "uploads/mokdong-3danji-04.jpg",
-      "uploads/mokdong-3danji-05.jpg",
-      "uploads/mokdong-3danji-06.jpg",
-      "uploads/mokdong-3danji-07.jpg",
-      "uploads/mokdong-3danji-08.jpg",
-      "uploads/mokdong-3danji-09.jpg",
-      "uploads/mokdong-3danji-10.jpg",
-      "uploads/mokdong-3danji-11.jpg",
-      "uploads/mokdong-3danji-12.jpg",
-      "uploads/mokdong-3danji-13.jpg"
-    ],
-    "published": true
-  },
-  {
     "id": "geomdan-jongro-mschool",
     "title": "검단 종로엠스쿨",
     "coverIndex": 6,
@@ -545,6 +515,36 @@
       "uploads/geomdan-jongro-mschool-13.jpg",
       "uploads/geomdan-jongro-mschool-14.jpg",
       "uploads/geomdan-jongro-mschool-15.jpg"
+    ],
+    "published": true
+  },
+  {
+    "id": "mokdong-3danji",
+    "title": "목동 3단지 아파트",
+    "coverIndex": 5,
+    "coverCandidates": [
+      0,
+      8,
+      10
+    ],
+    "category": "residential",
+    "area": "서울 목동",
+    "description": "",
+    "photos": [
+      "uploads/mokdong-3danji-00.jpg",
+      "uploads/mokdong-3danji-01.jpg",
+      "uploads/mokdong-3danji-02.jpg",
+      "uploads/mokdong-3danji-03.jpg",
+      "uploads/mokdong-3danji-04.jpg",
+      "uploads/mokdong-3danji-05.jpg",
+      "uploads/mokdong-3danji-06.jpg",
+      "uploads/mokdong-3danji-07.jpg",
+      "uploads/mokdong-3danji-08.jpg",
+      "uploads/mokdong-3danji-09.jpg",
+      "uploads/mokdong-3danji-10.jpg",
+      "uploads/mokdong-3danji-11.jpg",
+      "uploads/mokdong-3danji-12.jpg",
+      "uploads/mokdong-3danji-13.jpg"
     ],
     "published": true
   },
