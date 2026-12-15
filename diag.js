@@ -1,8 +1,9 @@
 // 고객용 온라인 사전진단서 (옥션테리어하우징 자체 문항)
-// 한 화면에 한 묶음씩. 다 쓰면 /api/inquiry 로 보내고, 고객관리 앱의 해당 고객 칸에 자동으로 들어갑니다.
+// 한 화면에 질문 하나. 다 쓰면 /api/inquiry 로 보내고, 고객관리 앱의 해당 고객 칸에 자동으로 들어갑니다.
+// 사진: Unsplash 무료 라이선스 (img/diag/)
 (()=>{'use strict';
 const P=new URLSearchParams(location.search),KEY=P.get('k')||'',root=document.getElementById('dg');
-let shop=P.get('t')==='shop';
+let shop=P.get('t')==='shop';let fixed=P.has('t');
 const A={};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // q: {k:답 이름, q:질문, d:설명, type:'one'|'many'|'text'|'long', o:[보기], max, req}
@@ -64,44 +65,95 @@ const SHOP=[
   {k:'평수',q:'면적 (예: 25평 / 83㎡)',type:'text'},
   {k:'참고 사진',q:'원하는 분위기나 참고 매장이 있으면 적어 주세요',type:'long'}]}
 ];
-let pages,pi=0;
-function build(){pages=shop?SHOP:HOME;}
-function view(){
- const p=pages[pi],total=pages.length;
- let h=`<div class="dg-bar"><span style="width:${Math.round(pi/(total-1)*100)}%"></span></div>`;
- if(p.intro){h+=`<div class="eyebrow">Pre-diagnosis</div><h1>옥션테리어하우징 사전진단서</h1><p class="dg-lead">${esc(p.h)}</p><p class="dg-d">${esc(p.d)}</p>
-  <div class="dg-q"><div class="dg-ql">공사하실 곳은?</div><div class="dg-o">${['집 (아파트·빌라·주택)','매장·사무실'].map((o,i)=>`<label><input type="radio" name="kind" value="${i}" ${(shop?1:0)===i?'checked':''}><span>${o}</span></label>`).join('')}</div></div>`}
- else if(p.pause){h+=`<div class="dg-pause"><p>${esc(p.d)}</p></div>`}
- else{h+=`<h2>${esc(p.h)}</h2>`+p.qs.map(q=>qhtml(q)).join('');
-  if(p.contact)h+=`<div class="dg-q"><div class="dg-ql">성함 *</div><input class="dg-in" id="nm" maxlength="30" value="${esc(A._name||'')}"></div><div class="dg-q"><div class="dg-ql">연락처 *</div><input class="dg-in" id="ph" type="tel" inputmode="tel" maxlength="20" placeholder="010-0000-0000" value="${esc(A._phone||'')}"></div>
-  <div class="iq-privacy"><p><strong>개인정보 수집·이용 안내</strong></p><ul><li>수집 항목: 성함, 연락처, 공사 장소, 위 답변</li><li>이용 목적: 인테리어 상담과 미팅 자료 준비</li><li>보유 기간: 상담 종료 후 1년 (계약 시 관련 법령 기간)</li><li>동의하지 않으셔도 전화 상담은 가능합니다.</li></ul><label class="iq-agree"><input type="checkbox" id="ag"><span>동의합니다 *</span></label></div>`}
- h+=`<p class="iq-error" id="er" hidden></p><div class="dg-nav">${pi?'<button class="dg-prev" id="pv">이전</button>':''}<button class="iq-submit" id="nx">${pi===total-1?'제출하기':p.intro?'시작하기':'다음'}</button></div>`;
- root.innerHTML=h;window.scrollTo(0,0);
- root.querySelectorAll('[name=kind]').forEach(r=>r.onchange=()=>{shop=r.value==='1';build()});
- root.querySelectorAll('[data-k]').forEach(el=>el.addEventListener(el.type==='checkbox'||el.type==='radio'?'change':'input',()=>{const k=el.dataset.k,q=findQ(k);
-  if(q.type==='many'){const c=[...root.querySelectorAll(`[data-k="${CSS.escape(k)}"]:checked`)];if(q.max&&c.length>q.max){el.checked=false;return}A[k]=c.map(x=>x.value).join(', ')}else A[k]=el.value}));
- if($('pv'))$('pv').onclick=()=>{pi--;view()};
- $('nx').onclick=go;
+const IMG={home:['img/diag/home-1.jpg','img/diag/home-2.jpg','img/diag/home-3.jpg'],shop:['img/diag/shop-1.jpg','img/diag/shop-2.jpg','img/diag/home-2.jpg']};
+const PRIV='수집 항목: 성함, 연락처, 공사 장소, 위 답변\n이용 목적: 인테리어 상담과 미팅 자료 준비\n보유 기간: 상담 종료 후 1년 뒤 파기 (계약 시 관련 법령 기간)\n동의하지 않으셔도 전화 상담은 가능합니다.';
+let steps=[],si=0,busy=false;
+// 화면 목록 만들기: 소개 → (구역마다) 질문 하나씩 → 잠깐 화면 → 성함·연락처·동의
+function build(){
+ const P=shop?SHOP:HOME,im=IMG[shop?'shop':'home'];let sec=0,n=0;steps=[];
+ for(const p of P){
+  if(p.intro){steps.push({t:'intro',h:p.h,d:p.d,img:im[0]});continue}
+  if(p.pause){steps.push({t:'pause',d:p.d,img:im[(sec)%im.length]});continue}
+  sec++;const label=p.h.replace(/^\d+\.\s*/,'');
+  if(p.contact){steps.push({t:'name',sec:label,n:++n});steps.push({t:'phone',sec:label,n:++n})}
+  p.qs.forEach((q,i)=>steps.push({t:'q',q,sec:label,n:++n,img:i===0&&!p.contact?im[sec%im.length]:''}));
+ }
+ steps.push({t:'agree',n:++n});
 }
 const $=id=>document.getElementById(id);
-const findQ=k=>pages.flatMap(p=>p.qs||[]).find(q=>q.k===k);
-function qhtml(q){const v=A[q.k]||'';let b='';
- if(q.type==='one'||q.type==='many')b=`<div class="dg-o${q.type==='many'?' many':''}">${q.o.map(o=>`<label><input type="${q.type==='one'?'radio':'checkbox'}" name="${esc(q.k)}" data-k="${esc(q.k)}" value="${esc(o)}" ${(q.type==='one'?v===o:v.split(', ').includes(o))?'checked':''}><span>${esc(o)}</span></label>`).join('')}</div>`;
- else if(q.type==='text')b=`<input class="dg-in" data-k="${esc(q.k)}" maxlength="200" value="${esc(v)}">`;
- else b=`<textarea class="dg-in" data-k="${esc(q.k)}" rows="3" maxlength="600">${esc(v)}</textarea>`;
- return `<div class="dg-q"><div class="dg-ql">${esc(q.q)}${q.req?' *':''}</div>${q.d?`<div class="dg-qd">${esc(q.d)}</div>`:''}${b}</div>`}
-async function go(){const p=pages[pi],er=$('er');er.hidden=true;
- for(const q of p.qs||[])if(q.req&&!A[q.k]){er.textContent='"'+q.q+'"에 답해 주세요.';er.hidden=false;return}
- if(p.contact){A._name=$('nm').value.trim();A._phone=$('ph').value.trim();
-  if(!A._name){er.textContent='성함을 적어 주세요.';er.hidden=false;return}
-  if(!/^0\d{1,2}-?\d{3,4}-?\d{4}$/.test(A._phone.replace(/\s/g,''))){er.textContent='연락처를 010-0000-0000 형식으로 적어 주세요.';er.hidden=false;return}
-  if(!$('ag').checked){er.textContent='개인정보 수집·이용에 동의해 주셔야 제출할 수 있습니다.';er.hidden=false;return}}
- if(pi<pages.length-1){pi++;view();return}
- const answers={공간:shop?'매장·사무실':'집'};pages.flatMap(x=>x.qs||[]).forEach(q=>{if(A[q.k])answers[q.k]=A[q.k]});
+const letter=i=>String.fromCharCode(65+i);
+function field(s){
+ if(s.t==='name')return `<input class="u-in" id="in" maxlength="30" placeholder="여기에 답변을 입력해 주세요" value="${esc(A._name||'')}" autocomplete="name">`;
+ if(s.t==='phone')return `<input class="u-in" id="in" type="tel" inputmode="tel" maxlength="20" placeholder="010-0000-0000" value="${esc(A._phone||'')}" autocomplete="tel">`;
+ if(s.t==='agree')return `<div class="u-priv">${esc(PRIV)}</div><div class="u-opts"><button type="button" class="u-opt${A._agree?' on':''}" data-agree><b>✓</b><span>동의합니다</span></button></div>`;
+ const q=s.q,v=A[q.k]||'';
+ if(q.type==='one'||q.type==='many'){const sel=q.type==='one'?[v]:v?v.split(', '):[];
+  return `${q.type==='many'?`<div class="u-hint">${q.max?'최대 '+q.max+'개까지 고를 수 있어요':'여러 개 고를 수 있어요'}</div>`:''}<div class="u-opts">${q.o.map((o,i)=>`<button type="button" class="u-opt${sel.includes(o)?' on':''}" data-o="${esc(o)}"><b>${letter(i)}</b><span>${esc(o)}</span></button>`).join('')}</div>`}
+ if(q.type==='long')return `<textarea class="u-in" id="in" rows="3" maxlength="600" placeholder="여기에 답변을 입력해 주세요">${esc(v)}</textarea>`;
+ return `<input class="u-in" id="in" maxlength="200" placeholder="여기에 답변을 입력해 주세요" value="${esc(v)}">`;
+}
+function title(s){
+ if(s.t==='name')return ['만나서 반갑습니다!<br>성함을 알려 주세요.',true,''];
+ if(s.t==='phone')return ['연락처를 적어 주세요.',true,'진단서를 확인한 뒤 이 번호로 연락드립니다.'];
+ if(s.t==='agree')return ['개인정보 수집·이용에 동의해 주세요.',true,''];
+ return [esc(s.q.q),!!s.q.req,s.q.d?esc(s.q.d):''];
+}
+function render(dir){
+ const s=steps[si],total=steps.length,pct=Math.round(si/(total-1)*100);
+ let h=`<div class="u-bar"><span style="width:${pct}%"></span></div><header class="u-logo${s.t==='intro'||(s.t!=='pause'&&s.img)?' r':''}${s.t==='pause'?' w':''}"><a href="index.html">AUCTIONTERIOR<small>HOUSING · INTERIOR DESIGN</small></a></header>`;
+ if(s.t==='intro'){
+  h+=`<section class="u-scr split ${dir}"><div class="u-img" style="background-image:url(${s.img})"></div><div class="u-body"><div class="u-in-wrap">
+   <div class="u-eyebrow">사전진단서</div><h1 class="u-h1">${esc(s.h)}</h1><p class="u-d">${esc(s.d)}</p>
+   ${fixed?`<button class="u-btn" id="nx">시작하기</button>`:`<p class="u-ql small">공사하실 곳을 골라 주세요</p><div class="u-opts row"><button class="u-opt" data-kind="0"><b>A</b><span>집 (아파트·빌라·주택)</span></button><button class="u-opt" data-kind="1"><b>B</b><span>매장·사무실</span></button></div>`}
+  </div></div></section>`;
+ }else if(s.t==='pause'){
+  h+=`<section class="u-scr full ${dir}" style="background-image:url(${s.img})"><div class="u-card"><div class="u-eyebrow">잠깐만요</div><p class="u-d">${esc(s.d)}</p><button class="u-btn" id="nx">계속하기</button></div></section>`;
+ }else{
+  const [t,req,d]=title(s),last=si===total-1;
+  const inner=`<div class="u-in-wrap">${s.sec?`<div class="u-sec">${esc(s.sec)}</div>`:''}<div class="u-q"><span class="u-n">${s.n}<i>→</i></span><div><p class="u-ql">${t}${req?' <em>*</em>':''}</p>${d?`<p class="u-qd">${d}</p>`:''}${field(s)}
+   <p class="u-err" id="er" hidden></p><div class="u-act"><button class="u-btn sm" id="nx">${last?'제출하기':'확인'}</button>${s.t!=='agree'&&!(s.q&&(s.q.type==='one'||s.q.type==='many'))?'<span class="u-enter">Enter ↵ 누르기</span>':''}</div></div></div></div>`;
+  h+=s.img?`<section class="u-scr split ${dir}"><div class="u-img" style="background-image:url(${s.img})"></div><div class="u-body">${inner}</div></section>`:`<section class="u-scr plain ${dir}"><div class="u-body">${inner}</div></section>`;
+ }
+ h+=`<nav class="u-nav"><button id="up" aria-label="이전" ${si?'':'disabled'}>⌃</button><button id="dn" aria-label="다음" ${s.t==='intro'&&!fixed?'disabled':''}>⌄</button></nav>`;
+ root.innerHTML=h;
+ const inp=$('in');if(inp&&matchMedia('(min-width:760px)').matches)inp.focus();
+ root.querySelectorAll('[data-kind]').forEach(b=>b.onclick=()=>{shop=b.dataset.kind==='1';fixed=true;b.classList.add('on');build();setTimeout(()=>next(),250)});
+ root.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>pick(s,b));
+ const ag=root.querySelector('[data-agree]');if(ag)ag.onclick=()=>{A._agree=!A._agree;ag.classList.toggle('on',A._agree)};
+ if($('nx'))$('nx').onclick=next;
+ $('up').onclick=()=>{if(si){si--;render('back')}};$('dn').onclick=next;
+}
+function pick(s,b){const q=s.q,o=b.dataset.o;
+ if(q.type==='one'){A[q.k]=o;root.querySelectorAll('[data-o]').forEach(x=>x.classList.toggle('on',x===b));setTimeout(next,350);return}
+ let sel=A[q.k]?A[q.k].split(', '):[];
+ if(sel.includes(o))sel=sel.filter(x=>x!==o);else{if(q.max&&sel.length>=q.max){err('최대 '+q.max+'개까지 고를 수 있어요.');return}sel.push(o)}
+ A[q.k]=sel.join(', ');b.classList.toggle('on',sel.includes(o));
+}
+function err(t){const e=$('er');if(e){e.textContent=t;e.hidden=false}}
+function save(){const s=steps[si],inp=$('in');if(!inp)return;const v=inp.value.trim();
+ if(s.t==='name')A._name=v;else if(s.t==='phone')A._phone=v;else if(s.q)A[s.q.k]=v}
+async function next(){
+ if(busy)return;const s=steps[si];save();
+ if(s.t==='intro'&&!fixed)return;
+ if(s.t==='q'&&s.q.req&&!A[s.q.k])return err('이 질문에 답해 주세요.');
+ if(s.t==='name'&&!A._name)return err('성함을 적어 주세요.');
+ if(s.t==='phone'&&!/^0\d{1,2}-?\d{3,4}-?\d{4}$/.test((A._phone||'').replace(/\s/g,'')))return err('연락처를 010-0000-0000 형식으로 적어 주세요.');
+ if(s.t==='agree'){if(!A._agree)return err('동의해 주셔야 제출할 수 있습니다.');return submit()}
+ if(si<steps.length-1){si++;render('fwd')}
+}
+async function submit(){
+ const answers={공간:shop?'매장·사무실':'집'};(shop?SHOP:HOME).flatMap(x=>x.qs||[]).forEach(q=>{if(A[q.k])answers[q.k]=A[q.k]});
  if(shop&&A['오픈 목표일'])answers['희망 시기']='오픈 '+A['오픈 목표일'];
- const btn=$('nx');btn.disabled=true;btn.textContent='보내는 중...';
+ const btn=$('nx');busy=true;btn.disabled=true;btn.textContent='보내는 중...';
  try{const r=await fetch('/api/inquiry',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:'diag',id:KEY,name:A._name,phone:A._phone,agree:true,answers})});const d=await r.json().catch(()=>({}));if(!r.ok||!d.ok)throw Error(d.error);
-  root.innerHTML=`<div class="dg-done"><div class="eyebrow">Thank you</div><h1>진단서가 잘 도착했습니다.</h1><p>꼼꼼히 읽고 <strong>오늘 안에</strong> 전화드리겠습니다.</p><p class="dg-end">미리 한 가지 말씀드리면,<br><strong>모든 공사를 다 하실 필요는 없습니다.</strong><br>무엇을 하고 무엇을 안 해도 되는지 가려 드리는 것이 저희 일입니다.</p>${d.demo?'<p class="dg-qd">(미리보기 화면입니다. 실제로 저장되지는 않았습니다.)</p>':''}<a class="btn" href="portfolio.html">시공사례 먼저 보기</a></div>`;window.scrollTo(0,0)}
- catch(e){btn.disabled=false;btn.textContent='제출하기';er.textContent='죄송합니다. 보내는 중 문제가 생겼습니다. 잠시 후 다시 누르시거나 010-9234-6906으로 전화 주세요.';er.hidden=false}}
-build();view();
+  root.innerHTML=`<header class="u-logo r"><a href="index.html">AUCTIONTERIOR<small>HOUSING · INTERIOR DESIGN</small></a></header><section class="u-scr split fwd"><div class="u-img" style="background-image:url(${IMG[shop?'shop':'home'][0]})"></div><div class="u-body"><div class="u-in-wrap"><div class="u-eyebrow">감사합니다</div><h1 class="u-h1">진단서가 잘 도착했습니다.</h1><p class="u-d">꼼꼼히 읽고 <b>오늘 안에</b> 전화드리겠습니다.\n\n미리 한 가지 말씀드리면, 모든 공사를 다 하실 필요는 없습니다.\n무엇을 하고 무엇을 안 해도 되는지 가려 드리는 것이 저희 일입니다.</p>${d.demo?'<p class="u-qd">(미리보기 화면입니다. 실제로 저장되지는 않았습니다.)</p>':''}<a class="u-btn" href="portfolio.html">시공사례 보기</a></div></div></section>`}
+ catch(e){busy=false;btn.disabled=false;btn.textContent='제출하기';err('죄송합니다. 보내는 중 문제가 생겼습니다. 잠시 후 다시 누르시거나 010-9234-6906으로 전화 주세요.')}
+}
+document.addEventListener('keydown',e=>{
+ const s=steps[si];if(!s)return;
+ if(e.key==='Enter'&&!e.shiftKey&&!(e.target.tagName==='TEXTAREA')){e.preventDefault();next();return}
+ if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA')return;
+ const i=e.key.toUpperCase().charCodeAt(0)-65;if(e.key.length===1&&i>=0&&i<8){const b=root.querySelectorAll('[data-o],[data-kind]')[i];if(b)b.click()}
+});
+build();render('fwd');
 })();
