@@ -15,3 +15,15 @@ https://:project.pages.dev/*
   Cache-Control: no-cache
 /home-projects.js
   Cache-Control: no-cache
+
+/crm.html
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-cache
+/crm
+  X-Robots-Tag: noindex, nofollow
+/crm.js
+  Cache-Control: no-cache
+/docs/*
+  X-Robots-Tag: noindex, nofollow
+/tools/*
+  X-Robots-Tag: noindex, nofollow

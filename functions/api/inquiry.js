@@ -1,0 +1,39 @@
+// 홈페이지 상담 신청 → 구글 시트(Apps Script 웹앱)로 전달
+// 필요한 환경변수(Cloudflare Pages > Settings > Variables, Production):
+//   INQUIRY_WEBHOOK_URL : Apps Script 웹앱 주소 (https://script.google.com/macros/s/.../exec)
+//   INQUIRY_SECRET      : Apps Script 쪽 SECRET 과 같은 아무 긴 문자열
+import {response} from './_auth.js';
+
+const LIMITS={name:30,phone:20,space:20,scope:20,size:10,region:40,budget:20,timing:20,source:20,message:2000,page:100,referrer:200};
+const REQUIRED=['name','phone','space','region','budget','timing'];
+
+export async function onRequestPost({request,env}){
+  const url=new URL(request.url);
+  const origin=request.headers.get('Origin');
+  if(origin&&origin!==url.origin)return response({error:'잘못된 요청입니다.'},403);
+  let body;try{body=await request.json()}catch{return response({error:'잘못된 요청입니다.'},400)}
+  if(!body||typeof body!=='object')return response({error:'잘못된 요청입니다.'},400);
+  // 스팸 로봇용 숨은 칸이 채워졌으면 저장하지 않고 성공처럼 응답
+  if(String(body.company||'').trim())return response({ok:true});
+  const d={};
+  for(const [k,max] of Object.entries(LIMITS))d[k]=String(body[k]??'').replace(/[\u0000-\u001f\u007f]/g,k==='message'?(c=>c==='\n'?c:' '):' ').trim().slice(0,max);
+  for(const k of REQUIRED)if(!d[k])return response({error:'필수 항목이 비어 있습니다.'},400);
+  if(!/^0\d{1,2}-?\d{3,4}-?\d{4}$/.test(d.phone.replace(/\s/g,'')))return response({error:'연락처 형식을 확인해 주세요.'},400);
+  if(body.agree!==true)return response({error:'개인정보 수집·이용 동의가 필요합니다.'},400);
+  if((d.message.match(/https?:\/\//g)||[]).length>2)return response({ok:true});
+  if(!env.INQUIRY_WEBHOOK_URL||!env.INQUIRY_SECRET){
+    // 미리보기 주소(pages.dev)에서는 저장 없이 접수 화면만 보여줌
+    if(url.hostname.endsWith('.pages.dev'))return response({ok:true,demo:true});
+    return response({error:'문의 접수 설정이 아직 완료되지 않았습니다.'},503);
+  }
+  const payload={...d,secret:env.INQUIRY_SECRET,agree:'동의',ip:request.headers.get('CF-Connecting-IP')||'',ua:(request.headers.get('User-Agent')||'').slice(0,200)};
+  try{
+    const r=await fetch(env.INQUIRY_WEBHOOK_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),redirect:'follow'});
+    const res=await r.json().catch(()=>null);
+    if(!r.ok||!res||!res.ok)throw Error(res&&res.error||('HTTP '+r.status));
+    return response({ok:true,id:res.id||''});
+  }catch(e){
+    console.error('inquiry webhook failed',e.message);
+    return response({error:'접수 저장에 실패했습니다.'},502);
+  }
+}
