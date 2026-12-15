@@ -11,3 +11,7 @@ https://:project.pages.dev/*
   Cache-Control: no-cache
 /admin.html
   Cache-Control: no-cache
+/projects.js
+  Cache-Control: no-cache
+/home-projects.js
+  Cache-Control: no-cache

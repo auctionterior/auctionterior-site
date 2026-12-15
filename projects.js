@@ -32,7 +32,8 @@
  }
  box.querySelector('.eyebrow')?.remove();box.querySelector('h2')?.remove();
  box.classList.add('published-inline');
- items.slice().reverse().forEach(p=>{
+ // projects.json 순서 = 화면 순서 (관리자 '포트폴리오 순서'에서 정함)
+ items.forEach(p=>{
  const card=document.createElement('article');card.className='project-card';const photos=(p.photos||[]).filter(x=>typeof x==='string'&&x.trim()).map(x=>encodeURI(x));
  const coverIndex=Number.isInteger(p.coverIndex)&&p.coverIndex>=0&&p.coverIndex<photos.length?p.coverIndex:0;const ordered=photos.length?[photos[coverIndex],...photos.filter((_,i)=>i!==coverIndex)]:[];const cover=ordered[0];card.innerHTML=`<div class="project-cover-wrap"></div><div class="details"><div class="eyebrow">${p.category==='residential'?'RESIDENTIAL':'COMMERCIAL'} ${esc(p.area||'')}</div><h3>${esc(p.title)}</h3><p>${esc(p.description)}</p>${photos.length?`<span class="project-photo-count">사진 ${photos.length}장 · 클릭하여 보기 ↗</span>`:''}</div>`;
  if(cover){const button=document.createElement('button');button.type='button';button.className='project-cover-button';button.setAttribute('aria-label',`${p.title} 사진 ${photos.length}장 보기`);const img=document.createElement('img');img.className='cover';img.src=cover;img.alt=`${p.title} 대표사진`;img.loading='lazy';button.append(img);const hint=document.createElement('span');hint.className='project-cover-hint';hint.textContent='VIEW PROJECT  ↗';button.append(hint);button.onclick=()=>openGallery(ordered,String(p.title||''));card.querySelector('.project-cover-wrap').append(button)}
