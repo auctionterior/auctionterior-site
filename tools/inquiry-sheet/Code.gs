@@ -28,7 +28,7 @@ const DATES = ['견적발송일','재접촉예정일','마지막연락일','미�
 const READONLY = ['접수번호','접수일시','등급근거','첫연락일시','연락기록','진단서답변','후속알림','개인정보동의','접수페이지'];
 const SITE_DEFAULT = 'https://auctionterior.co.kr';
 // 대표님 구글폼 '옥션테리어하우징 인테리어 상담 신청서' (편집 주소의 /d/ 뒤 값)
-const FORM_DEFAULT = '1WST33Oc91U-JoNbsZfrhPFrbKcIeGLNLbd8oPbuUppM';
+const FORM_DEFAULT = '1x4L7idS2o_VdZfL53WeWBCUqEcvRZwaeWzFdpsCpIMQ';
 const C = Object.fromEntries(COLS.map((n, i) => [n, i + 1]));
 const TZ = 'Asia/Seoul';
 
