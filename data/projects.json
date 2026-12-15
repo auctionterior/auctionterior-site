@@ -3,6 +3,12 @@
     "id": "pmwojyb4p",
     "title": "성수동 빌라",
     "coverIndex": 11,
+    "coverCandidates": [
+      8,
+      1,
+      12,
+      11
+    ],
     "category": "residential",
     "area": "서울 성수동 16평",
     "description": "",
