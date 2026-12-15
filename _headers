@@ -37,3 +37,10 @@ https://:project.pages.dev/*
   Service-Worker-Allowed: /
 /crm.webmanifest
   Content-Type: application/manifest+json
+/office.html
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-cache
+/office
+  X-Robots-Tag: noindex, nofollow
+/office-demo.json
+  X-Robots-Tag: noindex, nofollow

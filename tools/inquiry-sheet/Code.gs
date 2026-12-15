@@ -107,6 +107,7 @@ function doPost(e) {
     if (d.action === 'update') return out({ ok: true, item: updateOne(d.id, d.fields || {}, d.log) });
     if (d.action === 'create') return out({ ok: true, id: saveInquiry(Object.assign({}, d.fields, { manual: true })) });
     if (d.action === 'diag') return out({ ok: true, id: saveDiag(d) });
+    if (d.action === 'office') return out({ ok: true, data: officeData() });
     if (d.action === 'pushGet') return out(Object.assign({ ok: true }, pushData()));
     if (d.action === 'pushSet') { if (!props().getProperty('VAPID')) props().setProperty('VAPID', JSON.stringify(d.vapid)); return out(Object.assign({ ok: true }, pushData())); }
     if (d.action === 'pushSub') { const subs = pushData().subs.filter(s => s.endpoint !== d.sub.endpoint); subs.push(Object.assign({}, d.sub, { label: d.label || '', at: stamp() })); props().setProperty('PUSH_SUBS', JSON.stringify(subs.slice(-10))); return out({ ok: true }); }
@@ -324,6 +325,24 @@ function sitePush(title, body, tag) {
     });
     if (r.getResponseCode() >= 300) console.error('앱 알림 실패', r.getResponseCode(), r.getContentText().slice(0, 200));
   } catch (x) { console.error('앱 알림 실패', x); }
+}
+
+/* ---------- 사무실 현황 (고객관리 앱 '사무실 현황' 탭) ---------- */
+// 구글 드라이브의 'AI사무실_현황.json' 파일을 읽어 앱에 보여 줍니다. 각 부서가 이 파일을 고칩니다.
+const OFFICE_FILE = 'AI사무실_현황.json';
+function officeData() {
+  const p = props();
+  let f = null;
+  const id = p.getProperty('OFFICE_FILE_ID');
+  if (id) { try { f = DriveApp.getFileById(id); if (f.isTrashed()) f = null; } catch (x) { f = null; } }
+  if (!f) {
+    const it = DriveApp.getFilesByName(OFFICE_FILE);
+    let best = null;
+    while (it.hasNext()) { const x = it.next(); if (!x.isTrashed() && (!best || x.getLastUpdated() > best.getLastUpdated())) best = x; }
+    if (!best) return null;
+    f = best; p.setProperty('OFFICE_FILE_ID', f.getId());
+  }
+  return JSON.parse(f.getBlob().getDataAsString('UTF-8'));
 }
 
 /* ---------- 앱(crm.html)용 ---------- */

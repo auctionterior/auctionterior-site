@@ -115,7 +115,7 @@ function renderList(){
   return `<button class="item" data-id="${esc(it.접수번호)}"><span class="grade g-${esc(it.등급)}">${esc(it.등급||'-')}</span><span class="main"><span class="name">${esc(it.성함)}</span> <span class="st st-${esc(it.상태).replace(/\s/g,'')}">${esc(it.상태)}</span><div class="sub">${esc(place(it))} · ${esc(it.예산||'')}</div>${n?`<div class="nextline">▶ ${esc(n.t)}</div>`:''}${u?`<div class="sub due">● ${esc(u.why)}</div>`:''}${ACTIVE.includes(it.상태)?pills(it):''}</span></button>`}).join(''):`<div class="empty">${tab==='오늘'?'오늘 할 일을 다 했습니다 👍':'해당하는 고객이 없습니다.'}</div>`;
  $('items').querySelectorAll('.item').forEach(b=>b.onclick=()=>openDetail(b.dataset.id));
 }
-$('toOffice').onclick=()=>go('office','사무실 현황');
+$('toOffice').onclick=()=>{const f=$('officeFrame');f.src='office.html?t='+Date.now();go('office','사무실 현황')};
 $('q').oninput=renderList;$('refresh').onclick=()=>load(true);
 
 /* ---------- 상세 ---------- */
