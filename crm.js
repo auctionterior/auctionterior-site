@@ -22,7 +22,7 @@ const WK='일월화수목금토';
 const dateKo=s=>{if(!s)return '〔날짜〕';const d=new Date(String(s).slice(0,10)+'T00:00:00');return (d.getMonth()+1)+'월 '+d.getDate()+'일('+WK[d.getDay()]+')'};
 const linkify=v=>esc(v).replace(/https?:\/\/[^\s<]+/g,u=>`<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
 const place=it=>it['단지·현장명']||[it.지역,it.공간,it.평수&&it.평수+'평'].filter(Boolean).join(' ');
-const diagUrl=it=>location.origin+'/diag.html?k='+encodeURIComponent(it.접수번호)+(isShop(it)?'&t=shop':'');
+const diagUrl=it=>{const t=isShop(it)?T.tallyShop:T.tallyHome,k=encodeURIComponent(it.접수번호||'');return t?t+(t.includes('?')?'&':'?')+'k='+k:location.origin+'/diag.html?k='+k+(isShop(it)?'&t=shop':'')};
 function fill(s,it){return s.replace(/\{이름\}/g,it.성함||'고객').replace(/\{회사\}/g,T.company).replace(/\{담당\}/g,T.staff).replace(/\{현장\}/g,place(it)||'문의하신 현장').replace(/\{링크\}/g,diagUrl(it)).replace(/\{미팅\}/g,dateKo(it.미팅일)+' 〔오후 2시〕')}
 const msg=(key,it)=>{const m=T.sms[key];return fill((isShop(it)&&m.shop)||m.home,it)};
 const smsHref=(it,body)=>'sms:'+tel(it.연락처)+'?&body='+encodeURIComponent(body);
