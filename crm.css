@@ -80,3 +80,7 @@ details.tpl summary{cursor:pointer;color:#e3c08b;font-size:13px}
 details.tpl div,.tpl>div{white-space:pre-wrap;margin-top:6px}
 .docs{grid-template-columns:repeat(3,1fr)}
 .card label small{font-weight:400}
+.pushcard{border-color:#6d5d4b}
+.pushcard b{font-size:15px}
+.pushcard .ghost{margin-top:8px}
+.pushcard .tpl{white-space:pre-wrap}

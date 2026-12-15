@@ -32,7 +32,6 @@ function onOpen() {
   SpreadsheetApp.getUi().createMenu('문의관리')
     .addItem('처음 설정하기', 'setup')
     .addItem('알림 이메일 바꾸기', 'changeEmail')
-    .addItem('텔레그램 알림 연결', 'connectTelegram')
     .addItem('연결 비밀값 다시 보기', 'showSecret')
     .addItem('테스트 문의 1건 넣기', 'testInquiry')
     .addItem('아침 브리핑 지금 받아보기', 'dailyCheck')
@@ -101,11 +100,18 @@ function doPost(e) {
     if (d.action === 'update') return out({ ok: true, item: updateOne(d.id, d.fields || {}, d.log) });
     if (d.action === 'create') return out({ ok: true, id: saveInquiry(Object.assign({}, d.fields, { manual: true })) });
     if (d.action === 'diag') return out({ ok: true, id: saveDiag(d) });
+    if (d.action === 'pushGet') return out(Object.assign({ ok: true }, pushData()));
+    if (d.action === 'pushSet') { if (!props().getProperty('VAPID')) props().setProperty('VAPID', JSON.stringify(d.vapid)); return out(Object.assign({ ok: true }, pushData())); }
+    if (d.action === 'pushSub') { const subs = pushData().subs.filter(s => s.endpoint !== d.sub.endpoint); subs.push(Object.assign({}, d.sub, { label: d.label || '', at: stamp() })); props().setProperty('PUSH_SUBS', JSON.stringify(subs.slice(-10))); return out({ ok: true }); }
+    if (d.action === 'pushDel') { props().setProperty('PUSH_SUBS', JSON.stringify(pushData().subs.filter(s => s.endpoint !== d.endpoint))); return out({ ok: true }); }
     return out({ ok: true, id: saveInquiry(d) });
   } catch (x) {
     return out({ ok: false, error: String(x.message || x) });
   } finally { lock.releaseLock(); }
 }
+
+/** 앱 알림(웹 푸시)용 키와 알림 받을 휴대폰 목록 */
+function pushData() { const p = props(); return { vapid: JSON.parse(p.getProperty('VAPID') || 'null'), subs: JSON.parse(p.getProperty('PUSH_SUBS') || '[]') }; }
 
 function out(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 function clean(v, max) { v = String(v == null ? '' : v).trim().slice(0, max || 200); return /^[=+\-@]/.test(v) ? "'" + v : v; }
@@ -148,31 +154,6 @@ function grade(d) {
 function mail(subject, body, html) {
   const to = props().getProperty('NOTIFY_EMAIL');
   if (to) MailApp.sendEmail({ to, subject, body, htmlBody: html || undefined, name: '옥션테리어 문의관리' });
-  telegram(subject + '\n\n' + body);
-}
-
-/** 텔레그램 알림 (무료, 휴대폰에서 바로 소리 남). 문의관리 → 텔레그램 알림 연결 에서 설정 */
-function telegram(text) {
-  const p = props(), token = p.getProperty('TG_TOKEN'), chat = p.getProperty('TG_CHAT');
-  if (!token || !chat) return;
-  try {
-    UrlFetchApp.fetch('https://api.telegram.org/bot' + token + '/sendMessage', { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
-      payload: JSON.stringify({ chat_id: chat, text: text.slice(0, 3900), disable_web_page_preview: true }) });
-  } catch (x) { console.error('telegram', x); }
-}
-
-function connectTelegram() {
-  const ui = SpreadsheetApp.getUi();
-  const r = ui.prompt('텔레그램 알림 연결 1/2', 'BotFather에게 받은 봇 토큰을 붙여넣으세요.\n(봇에게 먼저 아무 메시지나 한 번 보낸 뒤 확인을 누르세요)', ui.ButtonSet.OK_CANCEL);
-  if (r.getSelectedButton() !== ui.Button.OK) return;
-  const token = r.getResponseText().trim();
-  const res = JSON.parse(UrlFetchApp.fetch('https://api.telegram.org/bot' + token + '/getUpdates', { muteHttpExceptions: true }).getContentText() || '{}');
-  const msgs = (res.result || []).map(u => u.message || u.edited_message).filter(Boolean);
-  if (!res.ok || !msgs.length) { ui.alert('봇에게 보낸 메시지를 찾지 못했습니다. 텔레그램에서 봇에게 "안녕"을 보낸 뒤 다시 해 주세요.'); return; }
-  props().setProperty('TG_TOKEN', token);
-  props().setProperty('TG_CHAT', String(msgs[msgs.length - 1].chat.id));
-  telegram('✅ 옥션테리어 문의 알림이 연결됐습니다. 새 문의가 오면 여기로 바로 알려드립니다.');
-  ui.alert('연결됐습니다. 텔레그램에 확인 메시지가 왔는지 보세요.');
 }
 
 function notifyNew(d, gr, id) {

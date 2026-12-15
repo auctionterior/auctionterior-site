@@ -187,11 +187,33 @@ $('saveNew').onclick=async()=>{const f={};document.querySelectorAll('#form [data
  const map={성함:'name',연락처:'phone',공간:'space',평수:'size',지역:'region','단지·현장명':'place',예산:'budget',희망시기:'timing',알게된경로:'source',문의내용:'message'};const g={};Object.entries(map).forEach(([k,v])=>g[v]=f[k]);
  try{await api('create',{fields:demo?f:g});toast('등록했습니다');history.back();await load()}catch(e){toast('등록 실패: '+e.message)}};
 
+/* ---------- 휴대폰 알림 (웹 푸시) ---------- */
+const PUSH_OK='serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+const swReg=PUSH_OK?navigator.serviceWorker.register('/crm-sw.js',{scope:'/'}).catch(()=>null):Promise.resolve(null);
+const b64key=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4)),c=>c.charCodeAt(0));
+const GALAXY=`갤럭시에서 알림이 늦거나 안 울릴 때 (한 번만 설정)\n\n1. 앱처럼 설치: 크롬에서 이 화면을 열고 오른쪽 위 ⋮ → "홈 화면에 추가" (또는 "앱 설치")\n2. 배터리 제한 풀기: 설정 → 애플리케이션 → Chrome → 배터리 → "제한 없음"\n3. 절전 예외: 설정 → 배터리 → 백그라운드 사용 제한 → "절전 예외 앱"에 Chrome 추가 ("절전 앱"·"완전 절전 앱" 목록에 있으면 빼기)\n4. 알림 소리: 설정 → 알림 → 앱 알림 → Chrome 켜기 → 사이트 알림에서 auctionterior.co.kr 소리 켜기\n5. 방해 금지 모드를 쓰면 예외 앱에 Chrome을 넣어 두세요.`;
+async function pushState(){if(!PUSH_OK){$('pushCard').hidden=false;$('pushMsg').textContent='이 브라우저는 알림을 지원하지 않습니다. 갤럭시는 크롬으로 열어 주세요.';$('pushOn').hidden=true;return}
+ $('pushCard').hidden=false;const reg=await swReg;const sub=reg&&await reg.pushManager.getSubscription();
+ if(Notification.permission==='granted'&&(sub||demo)){$('pushMsg').textContent='✓ 이 휴대폰에서 알림을 받고 있습니다.';$('pushOn').hidden=true;$('pushTest').hidden=false}
+ else if(Notification.permission==='denied'){$('pushMsg').textContent='알림이 차단되어 있습니다. 크롬 주소창 왼쪽 자물쇠 → 권한 → 알림 "허용"으로 바꿔 주세요.'}}
+$('pushHelp').onclick=()=>{const g=$('pushGuide');g.textContent=GALAXY;g.hidden=!g.hidden};
+$('pushOn').onclick=async()=>{try{
+ const perm=await Notification.requestPermission();if(perm!=='granted'){toast('알림을 "허용"해 주셔야 합니다');return pushState()}
+ const reg=await navigator.serviceWorker.ready;
+ if(demo){await reg.showNotification('📞 새 상담 문의 · 김민지 님',{body:'아파트 · 32평 · 풍덕천 OO아파트\n예산 3천~5천만원 · 1~3개월 이내 · 네이버 검색',icon:'/crm-icon-192.png',tag:'demo',requireInteraction:true,vibrate:[300,120,300]}).catch(()=>{});toast('미리보기에서는 예시 알림만 보여드립니다');return pushState()}
+ const {key}=await post('/api/push',{action:'key'});
+ const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64key(key)});
+ await post('/api/push',{action:'subscribe',sub:sub.toJSON(),label:(/SM-|Galaxy/i.test(navigator.userAgent)?'갤럭시':/iPhone/.test(navigator.userAgent)?'아이폰':'기기')+' '+new Date().toLocaleDateString('ko-KR')});
+ toast('알림이 켜졌습니다');await pushState();$('pushTest').click();
+}catch(e){toast('알림 켜기 실패: '+e.message)}};
+$('pushTest').onclick=async()=>{try{if(demo){await (await navigator.serviceWorker.ready).showNotification('🔔 알림 시험',{body:'이렇게 새 문의가 오면 바로 알려드립니다.',icon:'/crm-icon-192.png',tag:'demo-test'}).catch(()=>toast('알림 권한을 허용해 주세요'));return}
+ const r=await post('/api/push',{action:'test'});toast(r.sent?'시험 알림을 보냈습니다':'등록된 휴대폰이 없습니다')}catch(e){toast('시험 실패: '+e.message)}};
+
 /* ---------- 시작 ---------- */
 async function load(manual){try{const d=await api('list');items=d.items||[];renderList();if(manual)toast('최신 목록입니다')}catch(e){if(e.status===401){show('login');return}if(PREVIEW&&e.status===503){startDemo();return}toast(e.message)}}
-function startDemo(){demo=true;$('demo').hidden=false;show('list');load()}
-$('doLogin').onclick=async()=>{try{await post('/api/login',{username:$('u').value.trim(),password:$('p').value});$('p').value='';show('list');load()}catch(e){$('loginMsg').textContent='로그인 실패: '+e.message}};
+function startDemo(){demo=true;$('demo').hidden=false;show('list');load();pushState()}
+$('doLogin').onclick=async()=>{try{await post('/api/login',{username:$('u').value.trim(),password:$('p').value});$('p').value='';show('list');load();pushState()}catch(e){$('loginMsg').textContent='로그인 실패: '+e.message}};
 $('p').addEventListener('keydown',e=>{if(e.key==='Enter')$('doLogin').click()});
 (async()=>{let auth=false;try{auth=(await (await fetch('/api/session',{credentials:'same-origin'})).json()).authenticated}catch{}
- if(auth){show('list');load()}else if(PREVIEW)startDemo();else show('login')})();
+ if(auth){show('list');load();pushState()}else if(PREVIEW)startDemo();else show('login')})();
 })();

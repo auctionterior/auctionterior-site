@@ -1,10 +1,11 @@
-<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex, nofollow"><meta name="theme-color" content="#1f1d1b"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="고객관리"><title>고객관리 | 옥션테리어하우징</title><link rel="stylesheet" href="crm.css?v=2"></head><body>
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex, nofollow"><meta name="theme-color" content="#1f1d1b"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="고객관리"><title>고객관리 | 옥션테리어하우징</title><link rel="manifest" href="/crm.webmanifest"><link rel="icon" href="/crm-icon-192.png"><link rel="apple-touch-icon" href="/crm-icon-192.png"><link rel="stylesheet" href="crm.css?v=3"></head><body>
 <header class="bar"><button id="back" class="icon" hidden aria-label="목록으로">‹</button><h1 id="title">고객관리</h1><button id="refresh" class="icon" aria-label="새로고침">↻</button></header>
 <div id="demo" class="demo" hidden>미리보기 화면입니다 · 예시 고객으로 눌러 보실 수 있어요 (실제 저장 안 됨)</div>
 
 <section id="login" class="view" hidden><div class="card pad"><h2>관리자 로그인</h2><p class="muted">홈페이지 관리자와 같은 아이디·비밀번호입니다.</p><label>아이디<input id="u" autocomplete="username"></label><label>비밀번호<input id="p" type="password" autocomplete="current-password"></label><button id="doLogin" class="primary wide">로그인</button><p id="loginMsg" class="err"></p></div></section>
 
 <section id="list" class="view" hidden>
+ <div class="card pad pushcard" id="pushCard" hidden><b>🔔 새 문의가 오면 이 휴대폰에 바로 알림</b><p class="muted" id="pushMsg">한 번만 켜 두면, 앱을 닫아 둬도 새 상담 문의와 진단서가 오는 즉시 알림이 울립니다.</p><button class="primary wide" id="pushOn">이 휴대폰에서 알림 받기</button><button class="ghost wide" id="pushTest" hidden>시험 알림 보내기</button><button class="ghost wide" id="pushHelp">갤럭시 알림이 늦게 올 때</button><div id="pushGuide" class="tpl" hidden></div></div>
  <div class="today" id="today"></div>
  <div class="search"><input id="q" type="search" placeholder="이름, 연락처, 지역 검색"></div>
  <div class="tabs" id="tabs"></div>
@@ -25,4 +26,4 @@
  <button id="saveNew" class="primary wide">등록하기</button></div></section>
 
 <div id="toast" class="toast" hidden></div>
-<script src="crm-text.js?v=2"></script><script src="crm.js?v=2"></script></body></html>
+<script src="crm-text.js?v=2"></script><script src="crm.js?v=3"></script></body></html>

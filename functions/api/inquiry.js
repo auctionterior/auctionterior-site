@@ -3,11 +3,13 @@
 //   INQUIRY_WEBHOOK_URL : Apps Script 웹앱 주소 (https://script.google.com/macros/s/.../exec)
 //   INQUIRY_SECRET      : Apps Script 쪽 SECRET 과 같은 아무 긴 문자열
 import {response} from './_auth.js';
+import {pushAll} from './_push.js';
 
 const LIMITS={name:30,phone:20,space:20,place:60,scope:20,size:10,region:40,budget:20,timing:20,source:20,message:2000,page:100,referrer:200};
 const REQUIRED=['name','phone','space','region','budget','timing'];
 
-export async function onRequestPost({request,env}){
+export async function onRequestPost(ctx){
+  const {request,env}=ctx,waitUntil=p=>ctx.waitUntil(p);
   const url=new URL(request.url);
   const origin=request.headers.get('Origin');
   if(origin&&origin!==url.origin)return response({error:'잘못된 요청입니다.'},403);
@@ -15,7 +17,7 @@ export async function onRequestPost({request,env}){
   if(!body||typeof body!=='object')return response({error:'잘못된 요청입니다.'},400);
   // 스팸 로봇용 숨은 칸이 채워졌으면 저장하지 않고 성공처럼 응답
   if(String(body.company||'').trim())return response({ok:true});
-  if(body.kind==='diag')return diag(body,env,url);
+  if(body.kind==='diag')return diag(body,env,url,waitUntil);
   const d={};
   for(const [k,max] of Object.entries(LIMITS))d[k]=String(body[k]??'').replace(/[\u0000-\u001f\u007f]/g,k==='message'?(c=>c==='\n'?c:' '):' ').trim().slice(0,max);
   for(const k of REQUIRED)if(!d[k])return response({error:'필수 항목이 비어 있습니다.'},400);
@@ -32,6 +34,8 @@ export async function onRequestPost({request,env}){
     const r=await fetch(env.INQUIRY_WEBHOOK_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),redirect:'follow'});
     const res=await r.json().catch(()=>null);
     if(!r.ok||!res||!res.ok)throw Error(res&&res.error||('HTTP '+r.status));
+    const t=[d.space,d.size&&d.size+'평',d.place||d.region].filter(Boolean).join(' · ');
+    waitUntil(pushAll(env,{title:'📞 새 상담 문의 · '+d.name+' 님',body:t+'\n예산 '+d.budget+' · '+d.timing+(d.source?' · '+d.source:''),url:'/crm.html',tag:'inq-'+(res.id||Date.now())}).catch(e=>console.error('push',e.message)));
     return response({ok:true,id:res.id||''});
   }catch(e){
     console.error('inquiry webhook failed',e.message);
@@ -40,7 +44,7 @@ export async function onRequestPost({request,env}){
 }
 
 // 고객용 사전진단서 (diag.html)
-async function diag(body,env,url){
+async function diag(body,env,url,waitUntil){
   const name=String(body.name||'').trim().slice(0,30),phone=String(body.phone||'').trim().slice(0,20),id=String(body.id||'').replace(/[^0-9A-Za-z-]/g,'').slice(0,30);
   if(!name||!/^0\d{1,2}-?\d{3,4}-?\d{4}$/.test(phone.replace(/\s/g,'')))return response({error:'성함과 연락처를 확인해 주세요.'},400);
   if(body.agree!==true)return response({error:'개인정보 수집·이용 동의가 필요합니다.'},400);
@@ -54,6 +58,7 @@ async function diag(body,env,url){
     const r=await fetch(env.INQUIRY_WEBHOOK_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'diag',secret:env.INQUIRY_SECRET,id,name,phone,agree:'동의',answers}),redirect:'follow'});
     const res=await r.json().catch(()=>null);
     if(!r.ok||!res||!res.ok)throw Error(res&&res.error||('HTTP '+r.status));
+    waitUntil(pushAll(env,{title:'📝 진단서 도착 · '+name+' 님',body:'오늘 안에 2차 전화하세요'+(answers['가장 피하고 싶은 일']?'\n걱정: '+answers['가장 피하고 싶은 일']:''),url:'/crm.html',tag:'diag-'+Date.now()}).catch(e=>console.error('push',e.message)));
     return response({ok:true});
   }catch(e){console.error('diag webhook failed',e.message);return response({error:'저장에 실패했습니다.'},502)}
 }
