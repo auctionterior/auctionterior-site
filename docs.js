@@ -57,16 +57,66 @@ let PROJECTS=null;
 async function projects(){if(PROJECTS)return PROJECTS;try{PROJECTS=(await (await fetch('data/projects.json',{cache:'no-cache'})).json()).filter(p=>p.published!==false)}catch{PROJECTS=[]}return PROJECTS}
 const cover=p=>{const ph=p.photos||[];const i=Number.isInteger(p.coverIndex)&&p.coverIndex<ph.length?p.coverIndex:0;return ph.length?encodeURI(ph[i]):''};
 async function cases(){const list=await projects(),cat=commercial?'commercial':'residential';const pool=list.filter(p=>p.category===cat).concat(list.filter(p=>p.category!==cat));
- const slots=[['예산이 비슷한 곳','이 금액이면 이 정도가 나옵니다'],['구조가 비슷한 곳','이 구조에서 이렇게 풀었습니다'],['분위기가 비슷한 곳','말씀하신 분위기가 이런 느낌일까요?']];
- return `<h2>비슷한 조건의 저희 시공사례 3곳</h2><p class="small">전체 사례는 auctionterior.co.kr/portfolio 에 있지만, 지금은 이 세 곳만 보시면 됩니다.</p><div class="cases">${slots.map(([t,ph],i)=>`<div class="case keep"><select data-k="case${i}" class="case-sel no-print-border">${pool.map((p,j)=>`<option value="${esc(p.id)}"${j===i?' selected':''}>${esc(p.title)}${p.area?' · '+esc(p.area):''}</option>`).join('')}</select><img data-case="${i}" alt=""><b>${esc(t)}</b>${ta('caseWhy'+i,'',ph)}</div>`).join('')}</div>`}
+ const slots=[['조건이 가장 비슷한 곳','이 사례를 고른 이유: 예) 같은 연식의 오래된 아파트를 고친 곳']];
+ return `<h2>비슷한 조건의 저희 시공사례</h2><p class="small">전체 사례는 auctionterior.co.kr/portfolio 에서 보실 수 있습니다.</p><div class="cases one">${slots.map(([t,ph],i)=>`<div class="case keep"><select data-k="case${i}" class="case-sel no-print-border">${pool.map((p,j)=>`<option value="${esc(p.id)}"${j===i?' selected':''}>${esc(p.title)}${p.area?' · '+esc(p.area):''}</option>`).join('')}</select><img data-case="${i}" alt=""><b>${esc(t)}</b>${ta('caseWhy'+i,'',ph)}</div>`).join('')}</div>`}
 function bindCases(){document.querySelectorAll('.case-sel').forEach(s=>{const upd=()=>{const p=(PROJECTS||[]).find(x=>x.id===s.value);const img=document.querySelector(`[data-case="${s.dataset.k.slice(4)}"]`);if(p&&img){img.src=cover(p);img.alt=p.title}};s.addEventListener('change',upd);setTimeout(upd,0)})}
+
+/* ---------- AI 초안 (사전진단서 → 자료① 사전분석 + 자료② 예산 3안) · 규칙은 CLAUDE.md ---------- */
+const ASK='〔확인 필요〕';
+const aiParse=v=>{try{const o=typeof v==='string'?JSON.parse(v):v;return o&&o.v?o:null}catch{return null}};
+let AI=aiParse(localStorage.getItem(key('aidraft')))||aiParse(cu.AI분석초안);
+const stRead=t=>{try{return JSON.parse(localStorage.getItem(key(t))||'{}')}catch{return {}}};
+const stWrite=(t,st)=>localStorage.setItem(key(t),JSON.stringify(st));
+const AIT={report:1,budget:1};const tabNow=()=>location.hash.slice(1)||'report';
+// 초안 → 자료① 칸
+function aiApplyReport(d){const st={},b=d.basics||{};const num=(a,i)=>['①','②','③'][i]+' '+a;
+ if(d.kind==='shop'){Object.assign(st,{area:b.size,front:b.front,prev:b.prev,wc:b.wc,loc:d.location,open:d.openDate})}
+ else{Object.assign(st,{year:/^\d{4}$/.test(b.year)?b.year:'',hh:b.households,fl:b.floors,heat:b.heating,py:b.size,pro:d.pros,con:d.cons});if(!/^\d{4}$/.test(b.year))st.yearAsk=ASK}
+ st.keep=d.keep;(d.checks||[]).forEach((x,i)=>{st['c'+i+'n']=x.item;st['c'+i+'v']='→ '+(d.kind==='shop'?'':'예상 영향: ')+x.impact});
+ (d.skips||[]).forEach((x,i)=>{st['s'+i+'n']=x.item;st['s'+i+'v']='→ 이유: '+x.reason});
+ (d.agenda||[]).forEach((x,i)=>{st['ag'+(i+1)]=num(x,i)});
+ st._ai={nc:(d.checks||[]).length,ns:(d.skips||[]).length,at:d.at};st._ok=false;stWrite('report',st)}
+// 초안 → 자료② 칸 (금액은 비워 둠: 단가표 전까지 대표님이 채움)
+function aiApplyBudget(d){const g=d.budget;if(!g)return;const st={_ai:{at:d.at},_ok:false};
+ if(g.baseManwon)st.base=g.baseManwon;(g.priorities||[]).forEach((x,i)=>st['pri'+i]=x);
+ (g.plans||[]).forEach((p,i)=>{st['p'+i+'in']=(p.include||[]).join('\n');st['p'+i+'out']=(p.exclude||[]).join('\n')||(i===2?'-':'')});
+ (g.forks||[]).forEach((x,i)=>{st['g'+i+'n']=x.item;st['g'+i+'r']=x.decide});
+ [['u','up'],['n','basic'],['d','down']].forEach(([k,f])=>(g[f]||[]).forEach((x,i)=>{st[k+i+'n']=x.item;st[k+i+'r']=(k==='n'?'':'→ 이유: ')+x.reason}));
+ if(g.opinion)st.op=g.opinion;stWrite('budget',st)}
+function aiApply(d){aiApplyReport(d);aiApplyBudget(d)}
+// 앱에서 들어왔을 때 초안이 있고 아직 손대지 않았으면 자동으로 채움
+if(AI&&!Object.keys(stRead('report')).length&&!Object.keys(stRead('budget')).length)aiApply(AI);
+const aiRows=(def,n,k)=>{const st=stRead('report');const c=st._ai&&st._ai[k];return c?Array.from({length:c},(_,i)=>def[i]||['','']):def};
+function aiMark(){document.querySelectorAll('#doc input,#doc textarea').forEach(el=>el.classList.toggle('ask',String(el.value).includes(ASK)))}
+const askLeft=()=>[...document.querySelectorAll('#doc input,#doc textarea')].filter(el=>String(el.value).includes(ASK)).length;
+const emptyAmounts=()=>['p0','p1','p2'].filter(k=>!String(stRead('budget')[k]||($(k)&&$(k).value)||'').trim()).length;
+function aiBox(){const box=$('ai');if(!box)return;const t=tabNow();if(!AIT[t]){box.innerHTML='';return}const st=stRead(t);
+ if(!st._ai){box.innerHTML=`<div class="aibox"><b>🤖 AI 초안</b> 사전진단서 답을 바탕으로 자료①·②의 초안을 AI가 먼저 써 드립니다. 숫자·사실은 지어내지 않고, 모르는 칸은 ${ASK}로 남깁니다. 금액은 대표님이 채웁니다.<div class="aibtn"><button id="aiMake">${AI?'AI 초안 채우기':'AI 초안 만들기'}</button>${AI?'<button id="aiNew" class="sub">새로 만들기</button>':''}</div><p class="small" id="aiMsg"></p></div>`;
+  $('aiMake').onclick=()=>AI?(aiApply(AI),route()):aiMake();if($('aiNew'))$('aiNew').onclick=aiMake;return}
+ const left=askLeft(),amt=t==='budget'?emptyAmounts():0;
+ box.innerHTML=`<div class="aibox"><b>🤖 AI가 쓴 초안입니다.</b> 고객에게 보내기 전에 꼭 읽고 고쳐 주세요. 노란 칸 = ${ASK} <b id="askN">${left}곳</b> 남음.${t==='budget'?` <b style="color:#a65f22">금액 칸은 비어 있습니다${amt?' ('+amt+'곳)':''}. 직접 채워 주세요.</b>`:''}
+ ${t==='report'&&AI&&AI.ownerNotes&&AI.ownerNotes.length?`<div class="notes"><b>대표님만 보는 메모 · 미팅 전에 알아볼 것</b><ul>${AI.ownerNotes.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:''}
+ <label class="okchk"><input type="checkbox" id="aiOk" ${st._ok?'checked':''}> 내용을 다 읽고 고쳤습니다 (체크해야 인쇄·고객 링크가 됩니다)</label>
+ <div class="aibtn"><button id="aiNew" class="sub">AI 초안 다시 만들기</button><button id="aiClear" class="sub">초안 지우고 빈 양식으로</button></div><p class="small" id="aiMsg"></p></div>`;
+ $('aiOk').onchange=e=>{const s2=stRead(t);s2._ok=e.target.checked;stWrite(t,s2)};
+ $('aiNew').onclick=()=>{if(confirm('자료①·②에 고친 내용이 지워지고 AI가 새로 씁니다. 할까요?'))aiMake()};
+ $('aiClear').onclick=()=>{if(confirm('이 자료의 AI 초안과 고친 내용을 지우고 빈 양식으로 돌아갈까요?')){localStorage.removeItem(key(t));route()}}}
+async function aiMake(){const m=$('aiMsg');document.querySelectorAll('.aibtn button').forEach(b=>b.disabled=true);if(m)m.textContent='AI가 쓰는 중입니다… 1분쯤 걸립니다.';
+ try{const r=await fetch('/api/analyze',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({customer:cu})});const d=await r.json().catch(()=>({}));
+  if(!r.ok||!d.ok)throw Error(d.error||('오류 '+r.status));AI=d.draft;localStorage.setItem(key('aidraft'),JSON.stringify(AI));aiApply(AI);route()}
+ catch(e){if(m)m.textContent='⚠️ '+e.message;document.querySelectorAll('.aibtn button').forEach(b=>b.disabled=false)}}
+// 인쇄·링크 전 확인: AI 초안이면 체크 + 〔확인 필요〕 0곳 (+ 예산은 금액 채움)
+function printGuard(){const t=tabNow();if(!AIT[t])return '';const st=stRead(t);if(!st._ai)return '';
+ const left=askLeft();if(left)return `${ASK} 칸이 ${left}곳 남아 있습니다. 노란 칸을 채우거나 지운 뒤 해 주세요.`;
+ if(t==='budget'&&emptyAmounts())return '세 안의 금액 칸을 채워 주세요.';
+ if(!st._ok)return 'AI 초안입니다. 편집 화면 위쪽의 "내용을 다 읽고 고쳤습니다"를 체크해 주세요.';return ''}
 
 /* ---------- 자료① 현장 사전분석 ---------- */
 async function report(){const nm=cu['단지·현장명']||[cu.지역,cu.평수&&cu.평수+'평'].filter(Boolean).join(' ')||'〔현장명〕';
  if(!commercial){
  $('doc').innerHTML=`<div class="head"><h1 style="letter-spacing:.05em">${esc(nm)} 사전분석</h1>${BRAND}</div>
- <p class="small">${esc(cu.성함?cu.성함+' 님':'')} 미팅 전에 보내드리는 자료입니다. 공개 정보와 현장 경험을 바탕으로 정리했고, 실측 후 달라질 수 있습니다.</p>
- <h2>1. 기본 정보</h2><table><tr><th>준공</th><td><input data-k="year" id="yr" placeholder="예: 2004" inputmode="numeric">년 <span id="age"></span></td><th>세대수</th><td>${inp('hh','','')}</td></tr><tr><th>층수</th><td>${inp('fl','')}</td><th>난방</th><td>${inp('heat','','예: 개별 가스')}</td></tr><tr><th>평형</th><td colspan="3">${inp('py',cu.평수?cu.평수+'평':'','예: 34평 / 전용 84㎡')}</td></tr></table>
+ <p class="small">${esc(cu.성함?cu.성함+' 님':'')} 미팅 전에 보내드리는 자료입니다. 보내주신 사전진단서와 상담 내용을 바탕으로 정리했고, 실측 후 달라질 수 있습니다.</p>
+ <h2>1. 기본 정보</h2><table><tr><th>준공</th><td><input data-k="year" id="yr" placeholder="예: 2004" inputmode="numeric">년 <input data-k="yearAsk" class="ask0" style="width:90px" placeholder=""> <span id="age"></span></td><th>세대수</th><td>${inp('hh','','')}</td></tr><tr><th>층수</th><td>${inp('fl','')}</td><th>난방</th><td>${inp('heat','','예: 개별 가스')}</td></tr><tr><th>평형</th><td colspan="3">${inp('py',cu.평수?cu.평수+'평':'','예: 34평 / 전용 84㎡')}</td></tr></table>
  <h2>2. 이 집의 특징</h2><table><tr><th style="width:90px">좋은 점</th><td>${ta('pro','','예: 맞통풍 구조, 주방이 넓은 편')}</td></tr><tr><th>제약</th><td>${ta('con','','예: 내력벽이 많아 구조 변경이 어려움')}</td></tr></table>
  <h2>3. 살리면 좋은 부분</h2><table><tr><td>${ta('keep','','① \n② \n→ 이유: ',3)}</td></tr></table>
  <h2>4. 공사 전에 꼭 확인할 부분 ★</h2><table id="chk"></table>
@@ -74,10 +124,10 @@ async function report(){const nm=cu['단지·현장명']||[cu.지역,cu.평수&&
  <h2>5. 이 연식에서 안 하셔도 되는 공사 ★</h2><table id="skp"></table>
  ${await cases()}
  <h2>미팅에서 함께 정할 것</h2><table><tr><td>${ta('ag1',agenda1()?'① '+agenda1():'① ','')}</td></tr><tr><td>${ta('ag2','② ','예: 주방 배치 A안·B안')}</td></tr><tr><td>${ta('ag3','③ ','예: 확장 여부')}</td></tr></table>${sigBlock}`;
- const band=reset=>{if(reset===true){try{const st=JSON.parse(localStorage.getItem(key('report'))||'{}');Object.keys(st).forEach(k=>{if(/^[cs]\d/.test(k))delete st[k]});localStorage.setItem(key('report'),JSON.stringify(st))}catch{}}const y=+($('yr').value||0),a=y>1900?today.getFullYear()-y:null;$('age').textContent=a!==null?'(올해 '+a+'년차)':'';const b=BAND.find(x=>a!==null&&a<=x.max)||BAND[1];
+ const band=reset=>{if(reset===true){try{const st=JSON.parse(localStorage.getItem(key('report'))||'{}');Object.keys(st).forEach(k=>{if(/^[cs]\d/.test(k))delete st[k]});delete st._ai;delete st.yearAsk;localStorage.setItem(key('report'),JSON.stringify(st))}catch{}}const y=+($('yr').value||0),a=y>1900?today.getFullYear()-y:null;$('age').textContent=a!==null?'(올해 '+a+'년차)':'';const b=BAND.find(x=>a!==null&&a<=x.max)||BAND[1];
   const exp=$('exp').checked;
-  $('chk').innerHTML=b.check.map((r,i)=>`<tr class="keep"><th style="width:28%">${inp('c'+i+'n',r[0])}</th><td>${ta('c'+i+'v','→ 예상 영향: '+r[1])}${exp?`<div class="small">${inp('c'+i+'x','저희 시공 〔 〕건 중 〔 〕건에서 확인됨')}</div>`:''}</td></tr>`).join('');
-  $('skp').innerHTML=b.skip.map((r,i)=>`<tr class="keep"><th style="width:28%">${inp('s'+i+'n',r[0])}</th><td>${ta('s'+i+'v','→ 이유: '+r[1])}</td></tr>`).join('');persist('report')};
+  $('chk').innerHTML=aiRows(b.check,0,'nc').map((r,i)=>`<tr class="keep"><th style="width:28%">${inp('c'+i+'n',r[0])}</th><td>${ta('c'+i+'v','→ 예상 영향: '+r[1])}${exp?`<div class="small">${inp('c'+i+'x','저희 시공 〔 〕건 중 〔 〕건에서 확인됨')}</div>`:''}</td></tr>`).join('');
+  $('skp').innerHTML=aiRows(b.skip,0,'ns').map((r,i)=>`<tr class="keep"><th style="width:28%">${inp('s'+i+'n',r[0])}</th><td>${ta('s'+i+'v','→ 이유: '+r[1])}</td></tr>`).join('');persist('report');aiMark();aiBox()};
  persist('report');$('yr').addEventListener('change',()=>band(true));$('exp').addEventListener('change',()=>band(false));band();bindCases();
  }else{
  $('doc').innerHTML=`<div class="head"><h1 style="letter-spacing:.05em">${esc(nm)} 사전분석</h1>${BRAND}</div>
@@ -85,25 +135,25 @@ async function report(){const nm=cu['단지·현장명']||[cu.지역,cu.평수&&
  <h2>1. 점포 기본 조건</h2><table><tr><th>면적·층</th><td>${inp('area',cu.평수?cu.평수+'평':'')}</td><th>전면 폭</th><td>${inp('front','')}</td></tr><tr><th>이전 업종</th><td>${inp('prev','')}</td><th>화장실</th><td>${inp('wc','','내부 / 공용')}</td></tr></table>
  <h2>2. 상권·입지</h2><table><tr><td>${ta('loc','','손님 동선 방향, 주 손님층, 주변 경쟁 매장')}</td></tr></table>
  <h2>3. 살릴 수 있는 것</h2><table><tr><td>${ta('keep','① 기존 〔급배수 / 전기 용량 / 덕트〕 활용 가능 여부\n② 〔전면 노출이 넓어 간판 효과가 큼〕','',3)}</td></tr></table>
- <h2>4. 계약 전에 꼭 확인할 부분 ★</h2><table>${[['급배기·덕트','건물 규약과 옥상 배기 가능 여부에 따라 착공이 2~3주 늦어질 수 있습니다'],['영업신고 요건','업종별 요건을 못 맞추면 구조를 다시 바꿔야 합니다'],['전기 용량','장비가 많으면 증설 승인까지 시간이 걸립니다'],['소방','칸막이·천장 공사에 따라 감지기·스프링클러 이설이 필요할 수 있습니다']].map((r,i)=>`<tr class="keep"><th style="width:28%">${inp('c'+i+'n',r[0])}</th><td>${ta('c'+i+'v','→ '+r[1])}</td></tr>`).join('')}</table>
- <h2>5. 안 하셔도 되는 공사</h2><table>${[['직원 공간 고급 마감','손님이 보지 않는 곳입니다'],['천장 전면 마감','노출 천장이 업종에 더 맞고 비용도 낮습니다']].map((r,i)=>`<tr class="keep"><th style="width:28%">${inp('s'+i+'n',r[0])}</th><td>${ta('s'+i+'v','→ '+r[1])}</td></tr>`).join('')}</table>
+ <h2>4. 계약 전에 꼭 확인할 부분 ★</h2><table>${aiRows([['급배기·덕트','건물 규약과 옥상 배기 가능 여부에 따라 착공이 2~3주 늦어질 수 있습니다'],['영업신고 요건','업종별 요건을 못 맞추면 구조를 다시 바꿔야 합니다'],['전기 용량','장비가 많으면 증설 승인까지 시간이 걸립니다'],['소방','칸막이·천장 공사에 따라 감지기·스프링클러 이설이 필요할 수 있습니다']],0,'nc').map((r,i)=>`<tr class="keep"><th style="width:28%">${inp('c'+i+'n',r[0])}</th><td>${ta('c'+i+'v','→ '+r[1])}</td></tr>`).join('')}</table>
+ <h2>5. 안 하셔도 되는 공사</h2><table>${aiRows([['직원 공간 고급 마감','손님이 보지 않는 곳입니다'],['천장 전면 마감','노출 천장이 업종에 더 맞고 비용도 낮습니다']],0,'ns').map((r,i)=>`<tr class="keep"><th style="width:28%">${inp('s'+i+'n',r[0])}</th><td>${ta('s'+i+'v','→ '+r[1])}</td></tr>`).join('')}</table>
  <h2>6. 오픈일에서 거꾸로 계산 ★</h2><table class="keep"><tr><th>목표 오픈일</th><td><input type="date" data-k="open" id="open"></td></tr><tr><th>시운전·점검</th><td><input data-k="d1" id="d1" value="5" class="num" style="width:50px">일</td></tr><tr><th>공사</th><td><input data-k="d2" id="d2" value="30" class="num" style="width:50px">일</td></tr><tr><th>허가·자재 발주</th><td><input data-k="d3" id="d3" value="14" class="num" style="width:50px">일</td></tr><tr><th>계약 후 준비</th><td><input data-k="d4" id="d4" value="7" class="num" style="width:50px">일</td></tr><tr class="grand"><th>착공 마감일</th><td id="startBy">-</td></tr><tr class="grand"><th>계약 마감일</th><td id="signBy">-</td></tr></table>
  ${await cases()}
  <h2>미팅에서 함께 정할 것</h2><table><tr><td>${ta('ag1','① 오픈일 기준 공정 확정')}</td></tr><tr><td>${ta('ag2','② 간판·바에 쓸 예산')}</td></tr><tr><td>${ta('ag3','③ 기존 설비를 얼마나 살릴지')}</td></tr></table>${sigBlock}`;
  persist('report');bindCases();
  const calc=()=>{const o=$('open').value;if(!o){$('startBy').textContent='-';$('signBy').textContent='-';return}const d=new Date(o+'T00:00:00');const sub=n=>{d.setDate(d.getDate()-(+n||0));return ymd(d)};sub($('d1').value);const s=sub($('d2').value);const c=sub($('d3').value);sub($('d4').value);$('startBy').textContent=s;$('signBy').textContent=ymd(d)+' (발주 시작 '+c+')'};
- ['open','d1','d2','d3','d4'].forEach(i=>$(i).addEventListener('input',calc));calc();}
+ ['open','d1','d2','d3','d4'].forEach(i=>$(i).addEventListener('input',calc));calc();aiMark();aiBox();}
 }
 
 /* ---------- 자료② 예산 제안서 ---------- */
 async function budget(){const nm=cu['단지·현장명']||[cu.지역,cu.평수&&cu.평수+'평'].filter(Boolean).join(' ')||'〔현장명〕';
  const base=Number(String(cu.예산메모||'').match(/(\d[\d,]*)\s*천/)?.[1]?.replace(/,/g,''))*1000||'';
  const pri=String(cu.중요한곳||'').split(/[\/,→>]/).map(s=>s.trim()).filter(Boolean);
- const row=(p,i,a,b,c)=>`<tr class="keep"><td>${inp(p+i+'n',a,'항목')}</td><td style="width:90px">${inp(p+i+'m','', '만원')}</td><td>${ta(p+i+'r',b,c)}</td></tr>`;
+ const row=(p,i,a,b,c)=>`<tr class="keep"><td>${inp(p+i+'n',a,'항목')}</td><td style="width:110px">${inp(p+i+'m','', '만원')}</td><td>${ta(p+i+'r',b,c)}</td></tr>`;
  $('doc').innerHTML=`<div class="head"><h1 style="letter-spacing:.05em">${esc(cu.성함?cu.성함+' 님 ':'')}예산 제안서</h1>${BRAND}</div>
  <p class="small">${esc(nm)} · 정밀 견적이 아니라 "돈을 어떤 원칙으로 쓸지"를 보여드리는 자료입니다. 실측 전 추정이며, 정확한 금액은 현장 확인 후 정해집니다.</p>
  <table><tr><th>기준 예산</th><td><input data-k="base" id="base" class="num" value="${esc(base)}" placeholder="예: 5000" style="width:100px"> 만원 (가구·가전 제외)</td></tr></table>
- <h2>1. 세 가지 안</h2><table class="plans"><thead><tr><th></th><th>기본안<div class="small">꼭 필요한 것만</div></th><th>권장안 ★<div class="small">우선순위를 반영</div></th><th>여유안<div class="small">여유가 되신다면</div></th></tr></thead><tbody>
+ <h2>1. 세 가지 안</h2><table class="plans"><thead><tr><th></th><th>A안 · 필수형<div class="small">꼭 해야 하는 공사만</div></th><th>B안 · 추천형 ★<div class="small">저희가 권하는 범위</div></th><th>C안 · 완성형<div class="small">원하시는 걸 다 넣은 안</div></th></tr></thead><tbody>
  <tr><th>금액(만원)</th>${[0,1,2].map(i=>`<td><input data-k="p${i}" id="p${i}" class="num"></td>`).join('')}</tr>
  <tr><th>담는 것</th>${[0,1,2].map(i=>`<td>${ta('p'+i+'in','',i===0?'필수 공정 중심':i===1?'+ 1순위 공간 강화':'+ 원하시던 추가 공사',4)}</td>`).join('')}</tr>
  <tr><th>빼는 것</th>${[0,1,2].map(i=>`<td>${ta('p'+i+'out','',i===2?'-':'',3)}</td>`).join('')}</tr></tbody></table>
@@ -116,9 +166,9 @@ async function budget(){const nm=cu['단지·현장명']||[cu.지역,cu.평수&&
  <h2>4. 제 의견</h2><table><tr><td>${ta('op','','예: 샷시는 이번에 안 하셔도 됩니다. 결로·외풍이 없다면 그 비용을 주방과 수납에 쓰시는 게 만족도가 훨씬 높습니다.',3)}</td></tr></table>
  <h2>5. 이 금액에 들어가지 않은 것</h2><table><tr><td>${ta('ex',commercial?'집기·장비, 간판 인허가 비용, 건물 관리비·보증금, 철거 후 발견되는 숨은 하자':'가구·가전, 이사, 관리사무소 보증금·승강기 사용료, 철거 후 발견되는 숨은 하자')}</td></tr></table>
  ${await cases()}${sigBlock}`;
- persist('budget');bindCases();
+ persist('budget');bindCases();aiMark();aiBox();
  const b=$('base');const fillPlans=()=>{const v=+b.value;if(!v)return;[[0,.85],[1,1],[2,1.2]].forEach(([i,r])=>{const el=$('p'+i);if(!el.dataset.touched)el.value=Math.round(v*r/100)*100})};
- ['p0','p1','p2'].forEach(i=>$(i).addEventListener('input',()=>$(i).dataset.touched=1));b.addEventListener('input',fillPlans);if(!$('p1').value)fillPlans();
+ ['p0','p1','p2'].forEach(i=>$(i).addEventListener('input',()=>$(i).dataset.touched=1));b.addEventListener('input',fillPlans);if(!$('p1').value&&!stRead('budget')._ai)fillPlans();
 }
 
 /* ---------- 현장 진단표 ---------- */
@@ -146,6 +196,30 @@ function persist(t){let s={};try{s=JSON.parse(localStorage.getItem(key(t))||'{}'
 const VIEWS={report,budget,check,quote};
 function route(){const t=VIEWS[location.hash.slice(1)]?location.hash.slice(1):'report';document.querySelectorAll('.tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t===t));
  $('hint').textContent=(cu.성함?cu.성함+' 님 정보가 채워져 있습니다. ':'빈 양식입니다. 고객관리에서 고객을 고르고 들어오면 자동으로 채워집니다. ')+'칸을 눌러 바로 고칠 수 있고, 적은 내용은 이 기기에 자동 저장됩니다. 다 쓰면 [인쇄 · PDF 저장] → "PDF로 저장"을 골라 고객에게 보내세요.';
- VIEWS[t]();document.title={quote:'견적서',report:'현장 사전분석',budget:'예산 제안서',check:'현장 진단표'}[t]+(cu.성함?' - '+cu.성함:'')+' | 옥션테리어하우징'}
-window.addEventListener('hashchange',route);$('print').onclick=()=>window.print();route();
+ if($('ai'))$('ai').innerHTML='';VIEWS[t]();if(typeof showView==='function')showView(sessionStorage.getItem('doc-mode')==='view');document.title={quote:'견적서',report:'현장 사전분석',budget:'예산 제안서',check:'현장 진단표'}[t]+(cu.성함?' - '+cu.성함:'')+' | 옥션테리어하우징'}
+/* 고객용 보기 (표·그래프). 편집 칸 내용을 그대로 다시 그림. 자료①·②만 */
+const VIEWABLE={report:1,budget:1};
+const curT=()=>location.hash.slice(1)||'report';
+async function showView(on){const t=curT();on=on&&VIEWABLE[t]&&window.DocView;document.body.classList.toggle('viewing',!!on);$('mode').style.display=$('share').style.display=VIEWABLE[t]?'':'none';$('shareBox').hidden=true;$('mode').textContent=on?'✎ 편집하기':'고객용 보기';sessionStorage.setItem('doc-mode',on?'view':'edit');
+ if(!on){$('view').innerHTML='';return}await projects();$('view').innerHTML=DocView[t](stRead(t),cu,PROJECTS);window.scrollTo(0,0)}
+$('mode').onclick=()=>showView(!document.body.classList.contains('viewing'));
+/* 고객에게 보낼 링크: 확인 끝난 자료를 서버에 저장하고 /r/<토큰> 주소를 받음 */
+const KIND={report:'현장 사전분석',budget:'예산 제안서'};
+$('share').onclick=async()=>{const t=curT(),box=$('shareBox');if(!VIEWABLE[t])return;const g=printGuard();box.hidden=false;
+ if(g){box.innerHTML='⚠️ '+esc(g);return}
+ if(!cu.접수번호){box.innerHTML='⚠️ 고객관리 앱에서 고객을 골라 들어와야 링크를 만들 수 있습니다.';return}
+ box.innerHTML='링크 만드는 중…';
+ try{const pick={};['성함','단지·현장명','지역','공간','평수','미팅일','희망시기'].forEach(k=>{if(cu[k])pick[k]=cu[k]});
+  const st=Object.fromEntries(Object.entries(stRead(t)).filter(([k])=>!k.startsWith('_')));
+  const r=await fetch('/api/share',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:cu.접수번호,kind:t,state:st,customer:pick})});const d=await r.json().catch(()=>({}));
+  if(!r.ok||!d.ok)throw Error(d.error||('오류 '+r.status));
+  const msg=`안녕하세요, 옥션테리어하우징 박정훈입니다. ${cu.성함?cu.성함+' 님, ':''}미팅 전에 보내드리는 ${KIND[t]}입니다. 편하실 때 한 번 봐 주세요.\n${d.url}`;
+  const tel=String(cu.연락처||'').replace(/[^0-9]/g,'');
+  box.innerHTML=`<b>고객용 링크가 만들어졌습니다</b><div class="lnk"><a href="${esc(d.url)}" target="_blank">${esc(d.url)}</a></div><div class="aibtn"><a class="btn" href="sms:${tel}?body=${encodeURIComponent(msg)}">💬 문자로 보내기</a><button id="cp" class="sub">링크 복사</button><a class="btn sub" href="${esc(d.url)}" target="_blank">고객 화면 보기</a></div><p class="small">문자를 보낸 뒤 고객관리 앱에서 [보냄]을 눌러 주세요.</p>`;
+  $('cp').onclick=()=>navigator.clipboard.writeText(d.url).then(()=>$('cp').textContent='복사됨 ✓')}
+ catch(e){box.innerHTML='⚠️ '+esc(e.message)}};
+window.addEventListener('hashchange',route);$('print').onclick=async()=>{const g=printGuard();if(g){if(document.body.classList.contains('viewing'))await showView(false);const m=$('aiMsg');if(m){m.textContent='⚠️ '+g;m.scrollIntoView({block:'center'})}else alert(g);return}
+ if(VIEWABLE[curT()]){await showView(true);await Promise.all([...document.querySelectorAll('#view img')].map(i=>i.complete?0:new Promise(r=>{i.onload=i.onerror=r})))}window.print()};
+document.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('#doc')){e.target.classList.toggle('ask',String(e.target.value).includes(ASK));if($('askN'))$('askN').textContent=askLeft()+'곳'}});
+route();
 })();

@@ -1,0 +1,8 @@
+{
+  "name": "auctionterior-site",
+  "private": true,
+  "description": "홈페이지 함수(functions/)가 쓰는 라이브러리. 정적 페이지는 빌드 없이 그대로 배포됩니다.",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.21.0"
+  }
+}
