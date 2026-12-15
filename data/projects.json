@@ -168,11 +168,10 @@
   {
     "id": "byeollae-switchen",
     "title": "별내 스위첸",
-    "coverIndex": 9,
+    "coverIndex": 8,
     "coverCandidates": [
-      9,
-      10,
-      8
+      8,
+      9
     ],
     "category": "residential",
     "area": "남양주 별내",
@@ -186,7 +185,6 @@
       "uploads/byeollae-switchen-05.jpg",
       "uploads/byeollae-switchen-06.jpg",
       "uploads/byeollae-switchen-07.jpg",
-      "uploads/byeollae-switchen-08.jpg",
       "uploads/byeollae-switchen-09.jpg",
       "uploads/byeollae-switchen-10.jpg",
       "uploads/byeollae-switchen-11.jpg",
