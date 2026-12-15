@@ -2,7 +2,7 @@
 // 필요한 환경변수(Cloudflare Pages > Settings > Variables, Production, '암호화'로):
 //   ANTHROPIC_API_KEY : Claude 콘솔에서 만든 API 키 (없으면 이 기능만 꺼지고 나머지는 그대로 동작)
 // 초안은 구글 시트 'AI분석초안' 칸에 JSON으로 저장되고, 대표님이 앱에서 확인·수정한 뒤에만 고객에게 나갑니다.
-import Anthropic from '@anthropic-ai/sdk';
+import Anthropic from './_vendor/anthropic-sdk.js'; // 공식 SDK(@anthropic-ai/sdk)를 한 파일로 묶은 것. tools/anthropic-vendor 참고
 
 const MODEL='claude-opus-5-5';
 const ASK='〔확인 필요〕';

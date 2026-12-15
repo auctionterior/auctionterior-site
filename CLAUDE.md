@@ -9,7 +9,7 @@
 - 사전진단서(고객용): `diag.html` / `diag.js` → `/api/inquiry`(kind diag) → 시트 '진단서답변' 칸
 - 고객 자료: `docs.html` + `docs.js`(편집 칸) + `docs-view.js`/`docs-view.css`(고객용 보기·인쇄)
   - `#report` 자료① 현장 사전분석 (미팅 4일 전) · `#budget` 자료② 예산 3안 제안서 (미팅 2일 전) · `#check` 현장 진단표 · `#quote` 견적서
-- AI 초안: `functions/api/_analyze.js` (진단서 도착 시 자동 + 앱의 [AI 초안 만들기]) → 시트 'AI분석초안' 칸(JSON)
+- AI 초안: `functions/api/_analyze.js` (공식 SDK는 `functions/api/_vendor/anthropic-sdk.js`로 묶어 둠, 루트에 package.json을 두지 말 것: Pages 빌드 실패) (진단서 도착 시 자동 + 앱의 [AI 초안 만들기]) → 시트 'AI분석초안' 칸(JSON)
 - 고객에게 보내는 링크: `/api/share`(로그인) → 시트 '공유자료' → 공개 주소 `/r/<토큰>`
 - 업무 순서 탭: `flow.html` (앱 안 iframe)
 
