@@ -4,7 +4,7 @@
 //   INQUIRY_SECRET      : Apps Script 쪽 SECRET 과 같은 아무 긴 문자열
 import {response} from './_auth.js';
 
-const LIMITS={name:30,phone:20,space:20,scope:20,size:10,region:40,budget:20,timing:20,source:20,message:2000,page:100,referrer:200};
+const LIMITS={name:30,phone:20,space:20,place:60,scope:20,size:10,region:40,budget:20,timing:20,source:20,message:2000,page:100,referrer:200};
 const REQUIRED=['name','phone','space','region','budget','timing'];
 
 export async function onRequestPost({request,env}){
@@ -15,6 +15,7 @@ export async function onRequestPost({request,env}){
   if(!body||typeof body!=='object')return response({error:'잘못된 요청입니다.'},400);
   // 스팸 로봇용 숨은 칸이 채워졌으면 저장하지 않고 성공처럼 응답
   if(String(body.company||'').trim())return response({ok:true});
+  if(body.kind==='diag')return diag(body,env,url);
   const d={};
   for(const [k,max] of Object.entries(LIMITS))d[k]=String(body[k]??'').replace(/[\u0000-\u001f\u007f]/g,k==='message'?(c=>c==='\n'?c:' '):' ').trim().slice(0,max);
   for(const k of REQUIRED)if(!d[k])return response({error:'필수 항목이 비어 있습니다.'},400);
@@ -36,4 +37,23 @@ export async function onRequestPost({request,env}){
     console.error('inquiry webhook failed',e.message);
     return response({error:'접수 저장에 실패했습니다.'},502);
   }
+}
+
+// 고객용 사전진단서 (diag.html)
+async function diag(body,env,url){
+  const name=String(body.name||'').trim().slice(0,30),phone=String(body.phone||'').trim().slice(0,20),id=String(body.id||'').replace(/[^0-9A-Za-z-]/g,'').slice(0,30);
+  if(!name||!/^0\d{1,2}-?\d{3,4}-?\d{4}$/.test(phone.replace(/\s/g,'')))return response({error:'성함과 연락처를 확인해 주세요.'},400);
+  if(body.agree!==true)return response({error:'개인정보 수집·이용 동의가 필요합니다.'},400);
+  const answers={};let n=0;
+  for(const [k,v] of Object.entries(body.answers&&typeof body.answers==='object'?body.answers:{})){if(++n>40)break;answers[String(k).slice(0,40)]=String(v??'').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g,' ').slice(0,600)}
+  if(!env.INQUIRY_WEBHOOK_URL||!env.INQUIRY_SECRET){
+    if(url.hostname.endsWith('.pages.dev'))return response({ok:true,demo:true});
+    return response({error:'접수 설정이 아직 완료되지 않았습니다.'},503);
+  }
+  try{
+    const r=await fetch(env.INQUIRY_WEBHOOK_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'diag',secret:env.INQUIRY_SECRET,id,name,phone,agree:'동의',answers}),redirect:'follow'});
+    const res=await r.json().catch(()=>null);
+    if(!r.ok||!res||!res.ok)throw Error(res&&res.error||('HTTP '+r.status));
+    return response({ok:true});
+  }catch(e){console.error('diag webhook failed',e.message);return response({error:'저장에 실패했습니다.'},502)}
 }

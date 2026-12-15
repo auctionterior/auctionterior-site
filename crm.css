@@ -62,3 +62,21 @@ label{display:block;margin:12px 0;color:#c9bba8;font-size:13px}
 .tpl a{display:inline-block;margin-top:8px;color:#e3c08b}
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#ece3d6;color:#1c1a18;padding:11px 18px;border-radius:20px;font-size:14px;z-index:9;max-width:90vw;text-align:center}
 .empty{text-align:center;color:#a99c8b;padding:40px 10px}
+.pills{display:flex;gap:4px;flex-wrap:wrap;margin-top:8px}
+.pill{font-size:11px;padding:2px 7px;border-radius:9px;background:#34302b;color:#8f8476;border:1px solid #3d3732}
+.pill.on{background:#3f6b4b;color:#dcf5e2;border-color:#3f6b4b}
+.nextline{color:#e3c08b;font-size:13px;margin-top:4px;font-weight:600}
+.item .name+.st{margin-left:4px;vertical-align:2px}
+.st-미팅전{background:#8a3b32;color:#fff}.st-미팅예정{background:#5a4a2c;color:#ffe9c2}.st-견적발송{background:#2f5a73;color:#e4f4ff}.st-계약{background:#3f6b4b;color:#e4ffe9}
+.nextbox{border:1px solid #c8a67a;background:#332b22}
+.nextbox .nl{font-size:12px;color:#c8a67a;letter-spacing:.05em}
+.nextbox .nv{font-size:20px;font-weight:700;margin:4px 0}
+.nextbox .nw{font-size:13px;color:#d8c8b2;line-height:1.5}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
+.act{display:inline-block;background:#c8a67a;color:#1c1a18;font-weight:600;padding:12px 14px;border-radius:10px;font-size:14px;text-decoration:none;border:0}
+.act.tel{background:#3f8a55;color:#fff}.act.doc{background:#3a3127;color:#f1dfc2;border:1px solid #6d5d4b}
+.act.smsb{background:#d8b98d}
+details.tpl summary{cursor:pointer;color:#e3c08b;font-size:13px}
+details.tpl div,.tpl>div{white-space:pre-wrap;margin-top:6px}
+.docs{grid-template-columns:repeat(3,1fr)}
+.card label small{font-weight:400}

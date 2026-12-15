@@ -43,28 +43,83 @@ function quote(){const st=quoteState();
 
 /* ---------- 사전 설문지 ---------- */
 const opts=(k,list,type='checkbox')=>`<div class="opts">${list.map(o=>`<label><input type="${type}" name="${k}" data-k="${k}:${esc(o)}"> ${esc(o)}</label>`).join('')}</div>`;
-function survey(){$('doc').innerHTML=`
- <div class="head"><h1>사전 설문지</h1>${BRAND}</div>
- <p class="small">상담 전에 아래 내용을 알려주시면 원하시는 방향에 맞춰 더 정확하게 안내드릴 수 있습니다. 모르는 항목은 비워 두셔도 괜찮습니다.</p>
- <table><tr><th>성함</th><td>${inp('name',cu.성함)}</td><th>연락처</th><td>${inp('phone',cu.연락처)}</td></tr><tr><th>공사 주소</th><td colspan="3">${inp('addr',cu.지역)}</td></tr><tr><th>공간 · 평수</th><td>${inp('space',[cu.공간,cu.평수&&cu.평수+'평'].filter(Boolean).join(' · '))}</td><th>준공(입주) 연도</th><td>${inp('year','','예: 2005년')}</td></tr></table>
- ${commercial?`
- <h2>1. 사업 정보</h2><div class="q">업종 · 콘셉트</div><input class="line" data-k="biz" placeholder="예: 디저트 카페, 20~30대 대상">
- <div class="q">오픈 목표일</div><input class="line" data-k="open">
- <div class="q">임대차 조건 (원상복구 의무, 공사 가능 기간·시간)</div><textarea class="line" data-k="lease"></textarea>
- <div class="q">꼭 필요한 시설</div>${opts('need',['주방(화구·후드)','화장실','창고','좌석 수 확보','테라스','간판','방음'])}`:`
- <h2>1. 가족과 생활</h2><div class="q">함께 사는 가족</div><input class="line" data-k="family" placeholder="예: 부부 + 자녀 2 (7세, 6세), 반려동물 1">
- <div class="q">입주(이사) 예정일</div><input class="line" data-k="movein">
- <div class="q">공사 기간 중 거주</div>${opts('live',['다른 곳에 거주','짐 보관 필요','거주하면서 부분 공사'],'radio')}`}
- <h2>2. 원하는 분위기</h2>${opts('style',['모던·심플','따뜻한 우드','화이트·밝은 톤','호텔·고급스러운','빈티지','미니멀','아직 모르겠음'])}
- <div class="q">참고하고 싶은 사진·링크 (저희 시공사례 중 마음에 드는 곳도 좋아요)</div><textarea class="line" data-k="ref"></textarea>
- <h2>3. 공사 범위</h2><div class="q">꼭 바꾸고 싶은 곳</div>${opts('change',commercial?['전체','바닥','벽·천장','조명','주방','화장실','출입구·파사드','가구']:['전체','주방','욕실','바닥','도배·도장','샷시','조명','현관','붙박이장','발코니 확장'])}
- <div class="q">그대로 두고 싶은 곳 · 꼭 유지할 가구/가전</div><textarea class="line" data-k="keep"></textarea>
- <div class="q">지금 가장 불편한 점</div><textarea class="line" data-k="pain" placeholder="예: 수납이 부족하다, 욕실 곰팡이, 겨울에 춥다"></textarea>
- <h2>4. 예산과 일정</h2><table><tr><th>예산</th><td>${inp('budget',cu.예산)}</td><th>희망 시기</th><td>${inp('timing',cu.희망시기)}</td></tr><tr><th>가장 중요한 것</th><td colspan="3">${opts('prio',['예산 안에서','디자인 완성도','공사 기간','자재 품질','사후 관리'])}</td></tr></table>
- <h2>5. 현장 방문</h2><div class="q">현장 방문(실측) 가능한 날짜·시간</div><input class="line" data-k="visit">
- <div class="q">관리사무소 공사 규정 (알고 계신 경우)</div><input class="line" data-k="rule" placeholder="예: 평일 9~17시, 동의서 필요">
- <p class="small" style="margin-top:18px">작성해 주신 내용은 상담과 견적 안내에만 사용합니다. 감사합니다. - 옥션테리어하우징</p>`;
- persist('survey')}
+/* ---------- 공통: 연식·걱정·포트폴리오 ---------- */
+const ta=(k,v,ph='',rows=2)=>`<textarea data-k="${k}" rows="${rows}" placeholder="${esc(ph)}">${esc(v)}</textarea>`;
+const BAND=[
+ {max:10,check:[['에어컨·붙박이 철거 후 원상복구 범위','철거하면 벽·천장 보수가 생겨 예상보다 비용이 붙을 수 있습니다'],['기존 마감 상태','상태가 좋으면 전체 교체 대신 부분 보수로 충분합니다']],skip:[['멀쩡한 욕실 전체 교체','줄눈·실리콘·수전 교체만으로 새것처럼 쓸 수 있는 경우가 많습니다'],['샷시 교체','10년 안쪽이면 대부분 교체가 필요 없습니다']]},
+ {max:20,check:[['샷시 기밀·결로','바꿀지 말지에 따라 수백만 원이 갈립니다'],['욕실 방수층','철거 후 문제가 보이면 공사비와 기간이 함께 늘어납니다']],skip:[['상태 좋은 샷시 전체 교체','결로·외풍이 없으면 필름·손잡이 교체로 충분할 수 있습니다'],['방문 전체 교체','문틀이 멀쩡하면 필름으로 같은 효과를 낼 수 있습니다']]},
+ {max:30,check:[['급수·배수 배관 노후','한 번 덮으면 다시 열기 어렵습니다. 이번에 같이 보는 게 좋습니다'],['단열·결로','외벽 쪽 방과 발코니는 철거 후 상태를 꼭 봐야 합니다'],['전기 용량·분전반','가전이 늘었다면 증설이 필요할 수 있습니다']],skip:[['장식 목공 (아트월·간접등 과다)','5년쯤 지나면 가장 먼저 낡아 보이는 부분입니다'],['고급 타일을 모든 곳에','눈에 많이 띄는 곳만 올리고 나머지는 기본으로 가도 차이가 크지 않습니다']]},
+ {max:999,check:[['재건축·리모델링 일정','곧 진행된다면 큰 투자는 아끼는 게 맞습니다'],['난방 배관','오래된 배관은 바닥 공사 전에 꼭 확인해야 합니다'],['전기 배선 전체','부분 보수보다 전체 교체가 안전할 수 있습니다']],skip:[['고가 마감·대형 붙박이','재건축 가능성이 있으면 회수하기 어렵습니다']]}];
+const AGENDA=[[/추가금/,'추가금이 생기는 조건부터 확정'],[/불편/,'가족 생활 기준 동선부터'],[/분위기|디자인/,'자재 실물·완성 이미지부터'],[/하자|연락/,'하자보수 기준과 연락 약속부터'],[/기준/,'견적 비교 기준표부터'],[/오픈|일정/,'오픈일 기준 공정부터'],[/허가|신고/,'영업신고·허가 요건부터']];
+const agenda1=()=>{const w=cu.제일걱정||'';const m=AGENDA.find(([r])=>r.test(w));return m?m[1]:''};
+const sigBlock=`<div class="sign"><span>(주)옥션테리어하우징 박정훈</span><span>${ymd(today)}</span></div>`;
+let PROJECTS=null;
+async function projects(){if(PROJECTS)return PROJECTS;try{PROJECTS=(await (await fetch('data/projects.json',{cache:'no-cache'})).json()).filter(p=>p.published!==false)}catch{PROJECTS=[]}return PROJECTS}
+const cover=p=>{const ph=p.photos||[];const i=Number.isInteger(p.coverIndex)&&p.coverIndex<ph.length?p.coverIndex:0;return ph.length?encodeURI(ph[i]):''};
+async function cases(){const list=await projects(),cat=commercial?'commercial':'residential';const pool=list.filter(p=>p.category===cat).concat(list.filter(p=>p.category!==cat));
+ const slots=[['예산이 비슷한 곳','이 금액이면 이 정도가 나옵니다'],['구조가 비슷한 곳','이 구조에서 이렇게 풀었습니다'],['분위기가 비슷한 곳','말씀하신 분위기가 이런 느낌일까요?']];
+ return `<h2>비슷한 조건의 저희 시공사례 3곳</h2><p class="small">전체 사례는 auctionterior.co.kr/portfolio 에 있지만, 지금은 이 세 곳만 보시면 됩니다.</p><div class="cases">${slots.map(([t,ph],i)=>`<div class="case keep"><select data-k="case${i}" class="case-sel no-print-border">${pool.map((p,j)=>`<option value="${esc(p.id)}"${j===i?' selected':''}>${esc(p.title)}${p.area?' · '+esc(p.area):''}</option>`).join('')}</select><img data-case="${i}" alt=""><b>${esc(t)}</b>${ta('caseWhy'+i,'',ph)}</div>`).join('')}</div>`}
+function bindCases(){document.querySelectorAll('.case-sel').forEach(s=>{const upd=()=>{const p=(PROJECTS||[]).find(x=>x.id===s.value);const img=document.querySelector(`[data-case="${s.dataset.k.slice(4)}"]`);if(p&&img){img.src=cover(p);img.alt=p.title}};s.addEventListener('change',upd);setTimeout(upd,0)})}
+
+/* ---------- 자료① 현장 사전분석 ---------- */
+async function report(){const nm=cu['단지·현장명']||[cu.지역,cu.평수&&cu.평수+'평'].filter(Boolean).join(' ')||'〔현장명〕';
+ if(!commercial){
+ $('doc').innerHTML=`<div class="head"><h1 style="letter-spacing:.05em">${esc(nm)} 사전분석</h1>${BRAND}</div>
+ <p class="small">${esc(cu.성함?cu.성함+' 님':'')} 미팅 전에 보내드리는 자료입니다. 공개 정보와 현장 경험을 바탕으로 정리했고, 실측 후 달라질 수 있습니다.</p>
+ <h2>1. 기본 정보</h2><table><tr><th>준공</th><td><input data-k="year" id="yr" placeholder="예: 2004" inputmode="numeric">년 <span id="age"></span></td><th>세대수</th><td>${inp('hh','','')}</td></tr><tr><th>층수</th><td>${inp('fl','')}</td><th>난방</th><td>${inp('heat','','예: 개별 가스')}</td></tr><tr><th>평형</th><td colspan="3">${inp('py',cu.평수?cu.평수+'평':'','예: 34평 / 전용 84㎡')}</td></tr></table>
+ <h2>2. 이 집의 특징</h2><table><tr><th style="width:90px">좋은 점</th><td>${ta('pro','','예: 맞통풍 구조, 주방이 넓은 편')}</td></tr><tr><th>제약</th><td>${ta('con','','예: 내력벽이 많아 구조 변경이 어려움')}</td></tr></table>
+ <h2>3. 살리면 좋은 부분</h2><table><tr><td>${ta('keep','','① \n② \n→ 이유: ',3)}</td></tr></table>
+ <h2>4. 공사 전에 꼭 확인할 부분 ★</h2><table id="chk"></table>
+ <label class="small no-print"><input type="checkbox" data-k="exp" id="exp"> 이 단지·같은 연식 시공 경험이 있음 (있을 때만 건수를 적습니다. 없으면 체크하지 마세요)</label>
+ <h2>5. 이 연식에서 안 하셔도 되는 공사 ★</h2><table id="skp"></table>
+ ${await cases()}
+ <h2>미팅에서 함께 정할 것</h2><table><tr><td>${ta('ag1',agenda1()?'① '+agenda1():'① ','')}</td></tr><tr><td>${ta('ag2','② ','예: 주방 배치 A안·B안')}</td></tr><tr><td>${ta('ag3','③ ','예: 확장 여부')}</td></tr></table>${sigBlock}`;
+ const band=reset=>{if(reset===true){try{const st=JSON.parse(localStorage.getItem(key('report'))||'{}');Object.keys(st).forEach(k=>{if(/^[cs]\d/.test(k))delete st[k]});localStorage.setItem(key('report'),JSON.stringify(st))}catch{}}const y=+($('yr').value||0),a=y>1900?today.getFullYear()-y:null;$('age').textContent=a!==null?'(올해 '+a+'년차)':'';const b=BAND.find(x=>a!==null&&a<=x.max)||BAND[1];
+  const exp=$('exp').checked;
+  $('chk').innerHTML=b.check.map((r,i)=>`<tr class="keep"><th style="width:28%">${inp('c'+i+'n',r[0])}</th><td>${ta('c'+i+'v','→ 예상 영향: '+r[1])}${exp?`<div class="small">${inp('c'+i+'x','저희 시공 〔 〕건 중 〔 〕건에서 확인됨')}</div>`:''}</td></tr>`).join('');
+  $('skp').innerHTML=b.skip.map((r,i)=>`<tr class="keep"><th style="width:28%">${inp('s'+i+'n',r[0])}</th><td>${ta('s'+i+'v','→ 이유: '+r[1])}</td></tr>`).join('');persist('report')};
+ persist('report');$('yr').addEventListener('change',()=>band(true));$('exp').addEventListener('change',()=>band(false));band();bindCases();
+ }else{
+ $('doc').innerHTML=`<div class="head"><h1 style="letter-spacing:.05em">${esc(nm)} 사전분석</h1>${BRAND}</div>
+ <p class="small">${esc(cu.성함?cu.성함+' 님':'')} 미팅 전에 보내드리는 자료입니다. 실측과 건물 확인 후 달라질 수 있습니다.</p>
+ <h2>1. 점포 기본 조건</h2><table><tr><th>면적·층</th><td>${inp('area',cu.평수?cu.평수+'평':'')}</td><th>전면 폭</th><td>${inp('front','')}</td></tr><tr><th>이전 업종</th><td>${inp('prev','')}</td><th>화장실</th><td>${inp('wc','','내부 / 공용')}</td></tr></table>
+ <h2>2. 상권·입지</h2><table><tr><td>${ta('loc','','손님 동선 방향, 주 손님층, 주변 경쟁 매장')}</td></tr></table>
+ <h2>3. 살릴 수 있는 것</h2><table><tr><td>${ta('keep','① 기존 〔급배수 / 전기 용량 / 덕트〕 활용 가능 여부\n② 〔전면 노출이 넓어 간판 효과가 큼〕','',3)}</td></tr></table>
+ <h2>4. 계약 전에 꼭 확인할 부분 ★</h2><table>${[['급배기·덕트','건물 규약과 옥상 배기 가능 여부에 따라 착공이 2~3주 늦어질 수 있습니다'],['영업신고 요건','업종별 요건을 못 맞추면 구조를 다시 바꿔야 합니다'],['전기 용량','장비가 많으면 증설 승인까지 시간이 걸립니다'],['소방','칸막이·천장 공사에 따라 감지기·스프링클러 이설이 필요할 수 있습니다']].map((r,i)=>`<tr class="keep"><th style="width:28%">${inp('c'+i+'n',r[0])}</th><td>${ta('c'+i+'v','→ '+r[1])}</td></tr>`).join('')}</table>
+ <h2>5. 안 하셔도 되는 공사</h2><table>${[['직원 공간 고급 마감','손님이 보지 않는 곳입니다'],['천장 전면 마감','노출 천장이 업종에 더 맞고 비용도 낮습니다']].map((r,i)=>`<tr class="keep"><th style="width:28%">${inp('s'+i+'n',r[0])}</th><td>${ta('s'+i+'v','→ '+r[1])}</td></tr>`).join('')}</table>
+ <h2>6. 오픈일에서 거꾸로 계산 ★</h2><table class="keep"><tr><th>목표 오픈일</th><td><input type="date" data-k="open" id="open"></td></tr><tr><th>시운전·점검</th><td><input data-k="d1" id="d1" value="5" class="num" style="width:50px">일</td></tr><tr><th>공사</th><td><input data-k="d2" id="d2" value="30" class="num" style="width:50px">일</td></tr><tr><th>허가·자재 발주</th><td><input data-k="d3" id="d3" value="14" class="num" style="width:50px">일</td></tr><tr><th>계약 후 준비</th><td><input data-k="d4" id="d4" value="7" class="num" style="width:50px">일</td></tr><tr class="grand"><th>착공 마감일</th><td id="startBy">-</td></tr><tr class="grand"><th>계약 마감일</th><td id="signBy">-</td></tr></table>
+ ${await cases()}
+ <h2>미팅에서 함께 정할 것</h2><table><tr><td>${ta('ag1','① 오픈일 기준 공정 확정')}</td></tr><tr><td>${ta('ag2','② 간판·바에 쓸 예산')}</td></tr><tr><td>${ta('ag3','③ 기존 설비를 얼마나 살릴지')}</td></tr></table>${sigBlock}`;
+ persist('report');bindCases();
+ const calc=()=>{const o=$('open').value;if(!o){$('startBy').textContent='-';$('signBy').textContent='-';return}const d=new Date(o+'T00:00:00');const sub=n=>{d.setDate(d.getDate()-(+n||0));return ymd(d)};sub($('d1').value);const s=sub($('d2').value);const c=sub($('d3').value);sub($('d4').value);$('startBy').textContent=s;$('signBy').textContent=ymd(d)+' (발주 시작 '+c+')'};
+ ['open','d1','d2','d3','d4'].forEach(i=>$(i).addEventListener('input',calc));calc();}
+}
+
+/* ---------- 자료② 예산 제안서 ---------- */
+async function budget(){const nm=cu['단지·현장명']||[cu.지역,cu.평수&&cu.평수+'평'].filter(Boolean).join(' ')||'〔현장명〕';
+ const base=Number(String(cu.예산메모||'').match(/(\d[\d,]*)\s*천/)?.[1]?.replace(/,/g,''))*1000||'';
+ const pri=String(cu.중요한곳||'').split(/[\/,→>]/).map(s=>s.trim()).filter(Boolean);
+ const row=(p,i,a,b,c)=>`<tr class="keep"><td>${inp(p+i+'n',a,'항목')}</td><td style="width:90px">${inp(p+i+'m','', '만원')}</td><td>${ta(p+i+'r',b,c)}</td></tr>`;
+ $('doc').innerHTML=`<div class="head"><h1 style="letter-spacing:.05em">${esc(cu.성함?cu.성함+' 님 ':'')}예산 제안서</h1>${BRAND}</div>
+ <p class="small">${esc(nm)} · 정밀 견적이 아니라 "돈을 어떤 원칙으로 쓸지"를 보여드리는 자료입니다. 실측 전 추정이며, 정확한 금액은 현장 확인 후 정해집니다.</p>
+ <table><tr><th>기준 예산</th><td><input data-k="base" id="base" class="num" value="${esc(base)}" placeholder="예: 5000" style="width:100px"> 만원 (가구·가전 제외)</td></tr></table>
+ <h2>1. 세 가지 안</h2><table class="plans"><thead><tr><th></th><th>기본안<div class="small">꼭 필요한 것만</div></th><th>권장안 ★<div class="small">우선순위를 반영</div></th><th>여유안<div class="small">여유가 되신다면</div></th></tr></thead><tbody>
+ <tr><th>금액(만원)</th>${[0,1,2].map(i=>`<td><input data-k="p${i}" id="p${i}" class="num"></td>`).join('')}</tr>
+ <tr><th>담는 것</th>${[0,1,2].map(i=>`<td>${ta('p'+i+'in','',i===0?'필수 공정 중심':i===1?'+ 1순위 공간 강화':'+ 원하시던 추가 공사',4)}</td>`).join('')}</tr>
+ <tr><th>빼는 것</th>${[0,1,2].map(i=>`<td>${ta('p'+i+'out','',i===2?'-':'',3)}</td>`).join('')}</tr></tbody></table>
+ <h2>2. 금액이 크게 달라지는 부분 ★</h2><table><thead><tr><th>항목</th><th>차이(만원)</th><th>이렇게 판단하세요</th></tr></thead>${row('g',0,commercial?'급배기 신규 vs 기존 활용':'샷시 전체 교체 vs 유지','','상태 확인 후 결정')}${row('g',1,commercial?'간판 규모':'욕실 타일 등급','','')}</table>
+ <h2>3. 이 예산을 이렇게 나눠 쓰시길 제안합니다</h2>
+ <p class="small">말씀하신 우선순위: ${[0,1,2].map(i=>`${i+1}순위 <input data-k="pri${i}" value="${esc(pri[i]||'')}" style="width:90px;border-bottom:1px solid #bdb5aa">`).join(' ')}</p>
+ <table><thead><tr><th colspan="3">힘을 줄 곳 ★</th></tr></thead>${row('u',0,pri[0]||'','→ 이유: ')}${row('u',1,pri[1]||'','→ 이유: ')}</table>
+ <table><thead><tr><th colspan="3">기본으로 갈 곳</th></tr></thead>${row('n',0,commercial?'바닥·벽':'도배·바닥','')}${row('n',1,'','')}</table>
+ <table><thead><tr><th colspan="3">힘을 뺄 곳 ★ (아끼는 금액)</th></tr></thead>${row('d',0,cu.안해도되는것||(commercial?'직원 공간 마감':'거실 장식 목공'),'→ 이유: ')}${row('d',1,commercial?'천장 전면 마감':'욕실 고급 마감','→ 이유: ')}</table>
+ <h2>4. 제 의견</h2><table><tr><td>${ta('op','','예: 샷시는 이번에 안 하셔도 됩니다. 결로·외풍이 없다면 그 비용을 주방과 수납에 쓰시는 게 만족도가 훨씬 높습니다.',3)}</td></tr></table>
+ <h2>5. 이 금액에 들어가지 않은 것</h2><table><tr><td>${ta('ex',commercial?'집기·장비, 간판 인허가 비용, 건물 관리비·보증금, 철거 후 발견되는 숨은 하자':'가구·가전, 이사, 관리사무소 보증금·승강기 사용료, 철거 후 발견되는 숨은 하자')}</td></tr></table>
+ ${await cases()}${sigBlock}`;
+ persist('budget');bindCases();
+ const b=$('base');const fillPlans=()=>{const v=+b.value;if(!v)return;[[0,.85],[1,1],[2,1.2]].forEach(([i,r])=>{const el=$('p'+i);if(!el.dataset.touched)el.value=Math.round(v*r/100)*100})};
+ ['p0','p1','p2'].forEach(i=>$(i).addEventListener('input',()=>$(i).dataset.touched=1));b.addEventListener('input',fillPlans);if(!$('p1').value)fillPlans();
+}
 
 /* ---------- 현장 진단표 ---------- */
 function check(){
@@ -86,11 +141,11 @@ function check(){
 /* 설문지·진단표 입력값을 이 기기에 임시 저장 */
 function persist(t){let s={};try{s=JSON.parse(localStorage.getItem(key(t))||'{}')}catch{}
  document.querySelectorAll('#doc [data-k]').forEach(el=>{const k=el.dataset.k;if(k in s){if(el.type==='checkbox'||el.type==='radio')el.checked=!!s[k];else el.value=s[k]}
-  const ev=el.type==='checkbox'||el.type==='radio'?'change':'input';el.addEventListener(ev,()=>{document.querySelectorAll('#doc [data-k]').forEach(x=>{s[x.dataset.k]=x.type==='checkbox'||x.type==='radio'?x.checked:x.value});localStorage.setItem(key(t),JSON.stringify(s))})})}
+  if(el.dataset.bound)return;el.dataset.bound=1;const ev=el.type==='checkbox'||el.type==='radio'||el.tagName==='SELECT'?'change':'input';el.addEventListener(ev,()=>{document.querySelectorAll('#doc [data-k]').forEach(x=>{s[x.dataset.k]=x.type==='checkbox'||x.type==='radio'?x.checked:x.value});localStorage.setItem(key(t),JSON.stringify(s))})})}
 
-const VIEWS={quote,survey,check};
-function route(){const t=VIEWS[location.hash.slice(1)]?location.hash.slice(1):'quote';document.querySelectorAll('.tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t===t));
+const VIEWS={report,budget,check,quote};
+function route(){const t=VIEWS[location.hash.slice(1)]?location.hash.slice(1):'report';document.querySelectorAll('.tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t===t));
  $('hint').textContent=(cu.성함?cu.성함+' 님 정보가 채워져 있습니다. ':'빈 양식입니다. 고객관리에서 고객을 고르고 들어오면 자동으로 채워집니다. ')+'칸을 눌러 바로 고칠 수 있고, 적은 내용은 이 기기에 자동 저장됩니다. 다 쓰면 [인쇄 · PDF 저장] → "PDF로 저장"을 골라 고객에게 보내세요.';
- VIEWS[t]();document.title={quote:'견적서',survey:'사전 설문지',check:'현장 진단표'}[t]+(cu.성함?' - '+cu.성함:'')+' | 옥션테리어하우징'}
+ VIEWS[t]();document.title={quote:'견적서',report:'현장 사전분석',budget:'예산 제안서',check:'현장 진단표'}[t]+(cu.성함?' - '+cu.성함:'')+' | 옥션테리어하우징'}
 window.addEventListener('hashchange',route);$('print').onclick=()=>window.print();route();
 })();

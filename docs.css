@@ -43,3 +43,13 @@ textarea.line{border:1px solid #bdb5aa;min-height:52px;resize:vertical}
 .scroll{overflow-x:auto}
 @media(max-width:820px){.scroll .items{min-width:620px}}
 @media print{.scroll{overflow:visible}.scroll .items{min-width:0}}
+.cases{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:8px 0 14px}
+.case{border:1px solid #bdb5aa;padding:8px;display:flex;flex-direction:column;gap:6px}
+.case img{width:100%;aspect-ratio:4/3;object-fit:cover;background:#eee}
+.case select{font:inherit;border:1px solid #ddd;padding:4px;background:#fff}
+.case textarea{border:1px dashed #ccc;font:inherit;min-height:44px;resize:vertical}
+.plans td{vertical-align:top}
+.plans th .small{font-weight:400}
+.grand th,.grand td{background:#f7f1e6;font-weight:700}
+@media(max-width:820px){.cases{grid-template-columns:1fr}}
+@media print{.case select{border:0;appearance:none;font-weight:600}.case textarea{border:0}}

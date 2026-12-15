@@ -27,3 +27,8 @@ https://:project.pages.dev/*
   X-Robots-Tag: noindex, nofollow
 /tools/*
   X-Robots-Tag: noindex, nofollow
+/diag.html
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-cache
+/docs.html
+  X-Robots-Tag: noindex, nofollow

@@ -3,12 +3,28 @@
  * 설치: 구글 시트 > 확장 프로그램 > Apps Script 에 이 파일 내용을 통째로 붙여넣기 → 저장
  *       → 시트를 새로고침하면 위쪽 메뉴에 '문의관리'가 생깁니다 → '처음 설정하기'
  * 비밀값(SECRET)과 알림 이메일은 코드가 아니라 '스크립트 속성'에 저장됩니다.
+ * 흐름: 문의 → 1차 전화(부재 시 문자 3번까지) → 사전진단서 → 2차 전화·미팅 확정 → 자료① → 자료② → 전날 안내 → 미팅
  */
 const SHEET = '문의목록';
 const STATS = '월별통계';
-const COLS = ['접수번호','접수일시','등급','등급근거','상태','성함','연락처','공간','시공범위','평수','지역','예산','희망시기','알게된경로','문의내용','견적발송일','견적금액(만원)','계약금액(만원)','결과사유','다음연락일','연락기록','메모','후속알림','개인정보동의','접수페이지'];
-const STATUS = ['신규','연락완료','상담예정','견적발송','계약','보류','실패'];
-const EDITABLE = ['등급','상태','성함','연락처','공간','시공범위','평수','지역','예산','희망시기','알게된경로','문의내용','견적발송일','견적금액(만원)','계약금액(만원)','결과사유','다음연락일','메모'];
+const COLS = ['접수번호','접수일시','등급','등급근거','유효문의','상태','성함','연락처','공간','시공범위','평수','지역','단지·현장명','예산','희망시기','알게된경로','문의내용',
+  '1차전화','사전진단서','2차전화','자료1','자료2','전날안내','첫연락일시','마지막연락일','미팅일','후속미팅일',
+  '예산메모','중요한곳','제일걱정','안해도되는것','약속내용','약속기한',
+  '견적발송일','견적금액(만원)','계약금액(만원)','보류·종료사유','다시가능조건','재접촉예정일','재접촉횟수','재접촉결과','연락기록','진단서답변','메모','후속알림','개인정보동의','접수페이지'];
+const STATUS = ['미팅 전','미팅 예정','미팅 완료','견적발송','계약','보류','종료'];
+const LISTS = {
+  '유효문의': ['판단대기','예','아니오'],
+  '1차전화': ['안 함','부재중 1','부재중 2','부재중 3','통화 완료','번호 오류'],
+  '사전진단서': ['안 보냄','보냄','다시 보냄','작성 완료','통화로 대신'],
+  '2차전화': ['안 함','완료'],
+  '자료1': ['안 보냄','보냄','생략'],
+  '자료2': ['안 보냄','보냄','생략'],
+  '전날안내': ['안 함','완료'],
+  '보류·종료사유': ['','시기가 아직','집 계약(매매·임대) 전','예산 준비 중','가족·동업자 결정 전','일정 안 맞음','가격·예산 차이','다른 업체 계약','연락 끊김','진단서 안 씀','미팅 불참','우리 일과 안 맞음(정중히 거절)','기타'],
+  '재접촉결과': ['','연락 안 됨','통화·관심 있음','통화·아직 보류','재상담 예약','계약','종료'],
+};
+const DATES = ['견적발송일','재접촉예정일','마지막연락일','미팅일','후속미팅일','약속기한'];
+const READONLY = ['접수번호','접수일시','등급근거','첫연락일시','연락기록','진단서답변','후속알림','개인정보동의','접수페이지'];
 const C = Object.fromEntries(COLS.map((n, i) => [n, i + 1]));
 const TZ = 'Asia/Seoul';
 
@@ -18,7 +34,7 @@ function onOpen() {
     .addItem('알림 이메일 바꾸기', 'changeEmail')
     .addItem('연결 비밀값 다시 보기', 'showSecret')
     .addItem('테스트 문의 1건 넣기', 'testInquiry')
-    .addItem('월별통계 지금 새로 계산', 'monthlyStats')
+    .addItem('아침 브리핑 지금 받아보기', 'dailyCheck')
     .addToUi();
 }
 
@@ -27,25 +43,25 @@ function props() { return PropertiesService.getScriptProperties(); }
 function setup() {
   const ui = SpreadsheetApp.getUi();
   const ss = SpreadsheetApp.getActive();
-  let sh = ss.getSheetByName(SHEET) || ss.insertSheet(SHEET, 0);
+  const sh = ss.getSheetByName(SHEET) || ss.insertSheet(SHEET, 0);
   sh.getRange(1, 1, 1, COLS.length).setValues([COLS]).setFontWeight('bold').setBackground('#2c2925').setFontColor('#f0e6d6');
   sh.setFrozenRows(1);
   sh.setFrozenColumns(3);
   const rows = sh.getMaxRows() - 1;
-  sh.getRange(2, C['등급'], rows).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['A','B','C'], true).build());
-  sh.getRange(2, C['상태'], rows).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(STATUS, true).build());
-  sh.getRange(2, C['견적발송일'], rows).setNumberFormat('yyyy-mm-dd');
-  sh.getRange(2, C['다음연락일'], rows).setNumberFormat('yyyy-mm-dd');
-  sh.getRange(2, C['접수일시'], rows).setNumberFormat('yyyy-mm-dd hh:mm');
+  const dv = list => SpreadsheetApp.newDataValidation().requireValueInList(list, true).build();
+  sh.getRange(2, C['등급'], rows).setDataValidation(dv(['A','B','C']));
+  sh.getRange(2, C['상태'], rows).setDataValidation(dv(STATUS));
+  Object.keys(LISTS).forEach(k => sh.getRange(2, C[k], rows).setDataValidation(dv(LISTS[k])));
+  DATES.forEach(k => sh.getRange(2, C[k], rows).setNumberFormat('yyyy-mm-dd'));
+  ['접수일시','첫연락일시'].forEach(k => sh.getRange(2, C[k], rows).setNumberFormat('yyyy-mm-dd hh:mm'));
   sh.getRange(2, C['연락처'], rows).setNumberFormat('@');
-  // 등급 색: A 초록, B 노랑, C 회색
   const g = sh.getRange(2, C['등급'], rows);
   sh.setConditionalFormatRules([
     SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo('A').setBackground('#cfead6').setRanges([g]).build(),
     SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo('B').setBackground('#fbefc4').setRanges([g]).build(),
     SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo('C').setBackground('#e3e3e3').setRanges([g]).build(),
   ]);
-  [[C['문의내용'], 320], [C['등급근거'], 200], [C['메모'], 240], [C['연락기록'], 320]].forEach(([c, w]) => sh.setColumnWidth(c, w));
+  [['문의내용', 300], ['등급근거', 200], ['제일걱정', 260], ['연락기록', 320], ['진단서답변', 360], ['메모', 220]].forEach(([k, w]) => sh.setColumnWidth(C[k], w));
   if (!ss.getSheetByName(STATS)) ss.insertSheet(STATS);
 
   const p = props();
@@ -54,9 +70,8 @@ function setup() {
     const r = ui.prompt('새 문의 알림을 받을 이메일', '휴대폰에 메일 앱 알림이 켜져 있는 주소를 적어 주세요.\n(비워 두면 auctionterior@naver.com)', ui.ButtonSet.OK);
     p.setProperty('NOTIFY_EMAIL', (r.getResponseText() || '').trim() || 'auctionterior@naver.com');
   }
-  // 매일 오전 9시: 후속 연락 알림 + 월별통계
   ScriptApp.getProjectTriggers().forEach(t => ScriptApp.deleteTrigger(t));
-  ScriptApp.newTrigger('dailyCheck').timeBased().atHour(9).everyDays(1).inTimezone(TZ).create();
+  ScriptApp.newTrigger('dailyCheck').timeBased().atHour(8).everyDays(1).inTimezone(TZ).create();
   monthlyStats();
   showSecret();
 }
@@ -73,7 +88,7 @@ function showSecret() {
     SpreadsheetApp.getUi().ButtonSet.OK);
 }
 
-/** 홈페이지에서 들어오는 문의 */
+/** 홈페이지·앱에서 들어오는 요청 */
 function doPost(e) {
   let d;
   try { d = JSON.parse(e.postData.contents); } catch (x) { return out({ ok: false, error: 'bad json' }); }
@@ -84,36 +99,38 @@ function doPost(e) {
     if (d.action === 'list') return out({ ok: true, items: listAll() });
     if (d.action === 'update') return out({ ok: true, item: updateOne(d.id, d.fields || {}, d.log) });
     if (d.action === 'create') return out({ ok: true, id: saveInquiry(Object.assign({}, d.fields, { manual: true })) });
-    const id = saveInquiry(d);
-    return out({ ok: true, id });
+    if (d.action === 'diag') return out({ ok: true, id: saveDiag(d) });
+    return out({ ok: true, id: saveInquiry(d) });
   } catch (x) {
     return out({ ok: false, error: String(x.message || x) });
   } finally { lock.releaseLock(); }
 }
 
 function out(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
-
 function clean(v, max) { v = String(v == null ? '' : v).trim().slice(0, max || 200); return /^[=+\-@]/.test(v) ? "'" + v : v; }
+function stamp() { return Utilities.formatDate(new Date(), TZ, 'MM/dd HH:mm'); }
+function sheet() { return SpreadsheetApp.getActive().getSheetByName(SHEET); }
 
 function saveInquiry(d) {
-  const sh = SpreadsheetApp.getActive().getSheetByName(SHEET);
+  const sh = sheet();
   const now = new Date();
   const id = Utilities.formatDate(now, TZ, 'yyMMdd-HHmmss');
   const gr = grade(d);
   const row = new Array(COLS.length).fill('');
   const set = (k, v) => row[C[k] - 1] = v;
-  set('접수번호', id); set('접수일시', now); set('등급', gr.grade); set('등급근거', gr.reason); set('상태', '신규');
+  set('접수번호', id); set('접수일시', now); set('등급', gr.grade); set('등급근거', gr.reason); set('상태', '미팅 전');
   set('성함', clean(d.name, 30)); set('연락처', clean(d.phone, 20)); set('공간', clean(d.space)); set('시공범위', clean(d.scope));
-  set('평수', clean(d.size, 10)); set('지역', clean(d.region, 40)); set('예산', clean(d.budget)); set('희망시기', clean(d.timing));
+  set('평수', clean(d.size, 10)); set('지역', clean(d.region, 40)); set('단지·현장명', clean(d.place, 60)); set('예산', clean(d.budget)); set('희망시기', clean(d.timing));
   set('알게된경로', clean(d.source)); set('문의내용', clean(d.message, 2000)); set('개인정보동의', clean(d.agree));
   set('접수페이지', clean(d.page, 100));
+  Object.keys(LISTS).forEach(k => set(k, LISTS[k][0]));
   if (d.manual) { set('개인정보동의', '전화 상담(구두)'); set('접수페이지', '앱 직접 입력'); set('연락기록', stamp() + ' 앱에서 직접 등록'); }
   sh.appendRow(row);
   if (!d.manual) notifyNew(d, gr, id);
   return id;
 }
 
-/** A/B/C 자동 분류 (초안: 대표님 기준에 맞게 숫자만 바꾸면 됨) */
+/** A/B/C 자동 분류 (초안: 대표님 기준에 맞게 바꾸면 됨) */
 function grade(d) {
   const b = String(d.budget || ''), t = String(d.timing || ''), r = String(d.region || '');
   const budget = /1억|5천만~1억|3천~5천/.test(b) ? 'high' : /1천~3천/.test(b) ? 'mid' : /미만/.test(b) ? 'low' : 'unknown';
@@ -127,126 +144,198 @@ function grade(d) {
   return { grade: g, reason: why.join(' · ') };
 }
 
-function notifyNew(d, gr, id) {
+function mail(subject, body, html) {
   const to = props().getProperty('NOTIFY_EMAIL');
-  if (!to) return;
+  if (to) MailApp.sendEmail({ to, subject, body, htmlBody: html || undefined, name: '옥션테리어 문의관리' });
+}
+
+function notifyNew(d, gr, id) {
   const tel = String(d.phone || '').replace(/[^0-9]/g, '');
-  const action = gr.grade === 'A' ? '오늘 바로 전화 추천' : gr.grade === 'B' ? '오늘 안에 연락' : '정중히 안내 문자';
-  const sms = '안녕하세요, 옥션테리어하우징 박정훈입니다. 홈페이지 상담 신청 확인했습니다. 오늘 중으로 전화드려 자세히 여쭙겠습니다. 감사합니다.';
-  const subject = '[새 문의 ' + gr.grade + '] ' + [d.space, d.size ? d.size + '평' : '', d.region, d.budget].filter(Boolean).join(' / ');
+  const action = gr.grade === 'A' ? '30분 안에 전화' : gr.grade === 'B' ? '오늘 안에 전화' : '전화 후 맞지 않으면 정중히 안내';
+  const subject = '[새 문의 ' + gr.grade + '] ' + [d.space, d.size ? d.size + '평' : '', d.place || d.region, d.budget].filter(Boolean).join(' / ');
   const lines = [
-    '등급 ' + gr.grade + ' (' + action + ')  ·  ' + gr.reason, '',
+    '등급 ' + gr.grade + ' · ' + action, gr.reason, '',
     '성함: ' + d.name, '연락처: ' + d.phone, '공간: ' + d.space + (d.scope ? ' · ' + d.scope : ''),
-    '평수: ' + (d.size || '-'), '지역: ' + d.region, '예산: ' + d.budget, '희망시기: ' + d.timing,
+    '평수: ' + (d.size || '-'), '지역: ' + d.region + (d.place ? ' · ' + d.place : ''), '예산: ' + d.budget, '희망시기: ' + d.timing,
     '알게된 경로: ' + (d.source || '-'), '', '문의 내용:', d.message || '-', '',
-    '첫 연락 문자 예시 (복사해서 보내세요):', sms, '', '접수번호 ' + id,
-    '문의목록: ' + SpreadsheetApp.getActive().getUrl(),
+    '전화 걸기 전 3분: 준공연도, 관리규정, 비슷한 우리 시공사례 확인', '고객관리 앱: https://auctionterior.co.kr/crm.html', '접수번호 ' + id,
   ];
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const html = '<div style="font-family:sans-serif;font-size:15px;line-height:1.7">'
-    + '<p><a href="tel:' + tel + '" style="display:inline-block;background:#c8a67a;color:#1c1a18;padding:12px 18px;text-decoration:none;font-weight:bold">📞 ' + esc(d.phone) + ' 전화하기</a></p>'
+    + '<p><a href="tel:' + tel + '" style="display:inline-block;background:#3f8a55;color:#fff;padding:12px 18px;text-decoration:none;font-weight:bold;border-radius:8px">📞 ' + esc(d.phone) + ' 전화하기</a></p>'
     + lines.map(l => esc(l)).join('<br>') + '</div>';
-  MailApp.sendEmail({ to, subject, body: lines.join('\n'), htmlBody: html, name: '홈페이지 문의 알림' });
+  mail(subject, lines.join('\n'), html);
 }
 
-/** 매일 오전 9시: 연락 안 한 문의, 견적 후 3일·7일 무응답 알림 + 월별통계 */
-function dailyCheck() {
-  const sh = SpreadsheetApp.getActive().getSheetByName(SHEET);
-  const data = sh.getDataRange().getValues();
-  const today = new Date(); today.setHours(0, 0, 0, 0);
-  const days = d => Math.floor((today - new Date(new Date(d).setHours(0, 0, 0, 0))) / 86400000);
-  const todo = [];
-  for (let i = 1; i < data.length; i++) {
-    const r = data[i], st = r[C['상태'] - 1], who = r[C['성함'] - 1] + ' (' + r[C['연락처'] - 1] + ', ' + r[C['공간'] - 1] + ' ' + r[C['지역'] - 1] + ')';
-    if (st === '신규' && r[C['접수일시'] - 1] && days(r[C['접수일시'] - 1]) >= 1) todo.push('· 아직 연락 전 [' + r[C['등급'] - 1] + '] ' + who);
-    const nx = r[C['다음연락일'] - 1];
-    if (nx && days(nx) >= 0 && ['계약','실패'].indexOf(st) < 0) todo.push('· 오늘 연락하기로 한 고객 ' + who);
-    const sent = r[C['견적발송일'] - 1];
-    if (st === '견적발송' && sent) {
-      const n = days(sent), done = String(r[C['후속알림'] - 1] || '');
-      const step = n >= 7 && !/7일/.test(done) ? '7일' : n >= 3 && !/3일/.test(done) ? '3일' : '';
-      if (step) {
-        todo.push('· 견적 보낸 지 ' + n + '일, 다시 연락할 때 ' + who);
-        sh.getRange(i + 1, C['후속알림']).setValue((done ? done + ',' : '') + step);
-      }
-    }
+/** 고객이 온라인 사전진단서를 냈을 때 */
+function saveDiag(d) {
+  const sh = sheet();
+  const v = sh.getDataRange().getValues();
+  const tel = String(d.phone || '').replace(/[^0-9]/g, '');
+  let row = -1;
+  for (let i = v.length - 1; i >= 1; i--) {
+    if (d.id && String(v[i][0]) === String(d.id)) { row = i + 1; break; }
   }
-  monthlyStats();
-  const to = props().getProperty('NOTIFY_EMAIL');
-  if (todo.length && to) MailApp.sendEmail({ to, subject: '[오늘 연락할 고객 ' + todo.length + '명] 문의관리', body: todo.join('\n') + '\n\n문의목록: ' + SpreadsheetApp.getActive().getUrl(), name: '문의관리 알림' });
-}
-
-/** 상태를 '견적발송'으로 바꾸면 견적발송일 자동 입력 */
-function onEdit(e) {
-  const r = e.range, sh = r.getSheet();
-  if (sh.getName() !== SHEET || r.getColumn() !== C['상태'] || r.getRow() < 2) return;
-  if (e.value === '견적발송') {
-    const c = sh.getRange(r.getRow(), C['견적발송일']);
-    if (!c.getValue()) c.setValue(new Date());
+  if (row < 0 && tel) for (let i = v.length - 1; i >= 1; i--) {
+    if (String(v[i][C['연락처'] - 1]).replace(/[^0-9]/g, '') === tel) { row = i + 1; break; }
   }
+  const a = d.answers || {};
+  const text = Object.keys(a).map(k => k + ': ' + clean(a[k], 600)).join('\n').slice(0, 45000);
+  if (row < 0) { // 모르는 번호면 새 문의로 등록
+    const id = saveInquiry({ name: d.name, phone: d.phone, space: a['공간'] || '', region: a['주소'] || '', place: a['단지·현장'] || '', size: a['평수'] || '', budget: a['예산'] || '', timing: a['희망 시기'] || '', source: '사전진단서', agree: d.agree || '동의', page: '/diag', manual: false });
+    row = sh.getLastRow();
+  }
+  const put = (k, val) => { if (val) sh.getRange(row, C[k]).setValue(clean(val, 2000)); };
+  sh.getRange(row, C['사전진단서']).setValue('작성 완료');
+  sh.getRange(row, C['진단서답변']).setValue(text);
+  put('제일걱정', a['가장 피하고 싶은 일']);
+  put('중요한곳', [a['가장 오래 머무는 공간'], a['꼭 지키고 싶은 것']].filter(Boolean).join(' / '));
+  put('안해도되는것', a['줄여도 되는 것']);
+  put('예산메모', [a['예산'], a['돈 쓰는 방식']].filter(Boolean).join(' / '));
+  if (a['단지·현장'] && !sh.getRange(row, C['단지·현장명']).getValue()) put('단지·현장명', a['단지·현장']);
+  const log = sh.getRange(row, C['연락기록']);
+  log.setValue(stamp() + ' 고객이 사전진단서 작성' + (log.getValue() ? '\n' + log.getValue() : ''));
+  const name = sh.getRange(row, C['성함']).getValue();
+  mail('[진단서 도착] ' + name + ' 님 · 오늘 안에 2차 전화', name + ' 님이 사전진단서를 작성했습니다.\n\n제일 걱정: ' + (a['가장 피하고 싶은 일'] || '-') + '\n\n' + text + '\n\n고객관리 앱: https://auctionterior.co.kr/crm.html');
+  return String(sh.getRange(row, 1).getValue());
 }
 
-function monthlyStats() {
-  const ss = SpreadsheetApp.getActive();
-  const data = ss.getSheetByName(SHEET).getDataRange().getValues().slice(1);
-  const m = {};
-  data.forEach(r => {
-    if (!r[C['접수일시'] - 1]) return;
-    const k = Utilities.formatDate(new Date(r[C['접수일시'] - 1]), TZ, 'yyyy-MM');
-    const o = m[k] = m[k] || { n: 0, A: 0, B: 0, C: 0, won: 0, amt: 0, hold: 0, lost: 0, src: {} };
-    o.n++; o[r[C['등급'] - 1]] = (o[r[C['등급'] - 1]] || 0) + 1;
-    const st = r[C['상태'] - 1];
-    if (st === '계약') { o.won++; o.amt += Number(r[C['계약금액(만원)'] - 1]) || 0; }
-    if (st === '보류') o.hold++; if (st === '실패') o.lost++;
-    const s = r[C['알게된경로'] - 1] || '미선택'; o.src[s] = (o.src[s] || 0) + 1;
-  });
-  const rows = [['월', '문의 수', 'A', 'B', 'C', '계약', '보류', '실패', '계약률', '계약금액(만원)', '많이 들어온 경로']];
-  Object.keys(m).sort().reverse().forEach(k => {
-    const o = m[k];
-    const top = Object.entries(o.src).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([s, n]) => s + ' ' + n).join(', ');
-    rows.push([k, o.n, o.A, o.B, o.C, o.won, o.hold, o.lost, o.n ? o.won / o.n : 0, o.amt, top]);
-  });
-  const st = ss.getSheetByName(STATS) || ss.insertSheet(STATS);
-  st.clear();
-  st.getRange(1, 1, rows.length, rows[0].length).setValues(rows);
-  st.getRange(1, 1, 1, rows[0].length).setFontWeight('bold').setBackground('#2c2925').setFontColor('#f0e6d6');
-  if (rows.length > 1) st.getRange(2, 9, rows.length - 1).setNumberFormat('0%');
-  st.setFrozenRows(1);
-}
-
-function testInquiry() {
-  saveInquiry({ name: '테스트', phone: '010-0000-0000', space: '아파트', scope: '전체 리모델링', size: '32', region: '용인시 수지구', budget: '3천~5천만원', timing: '1~3개월 이내', source: '네이버 검색', message: '테스트 문의입니다. 확인 후 이 줄은 지우셔도 됩니다.', agree: '동의', page: '/contact' });
-  SpreadsheetApp.getUi().alert('테스트 문의를 넣었습니다. 알림 메일이 왔는지 휴대폰에서 확인해 주세요.');
-}
-
-/* ---------- 고객관리 앱(crm.html)용 ---------- */
-function stamp() { return Utilities.formatDate(new Date(), TZ, 'MM/dd HH:mm'); }
+/* ---------- 앱(crm.html)용 ---------- */
 function toObj(r) {
   const o = {};
-  COLS.forEach((n, i) => { const v = r[i]; o[n] = v instanceof Date ? Utilities.formatDate(v, TZ, n === '접수일시' ? 'yyyy-MM-dd HH:mm' : 'yyyy-MM-dd') : v; });
+  COLS.forEach((n, i) => { const v = r[i]; o[n] = v instanceof Date ? Utilities.formatDate(v, TZ, (n === '접수일시' || n === '첫연락일시') ? 'yyyy-MM-dd HH:mm' : 'yyyy-MM-dd') : v; });
   return o;
 }
 function listAll() {
-  const v = SpreadsheetApp.getActive().getSheetByName(SHEET).getDataRange().getValues().slice(1);
+  const v = sheet().getDataRange().getValues().slice(1);
   return v.filter(r => r[0]).map(toObj).reverse();
 }
 function updateOne(id, fields, log) {
-  const sh = SpreadsheetApp.getActive().getSheetByName(SHEET);
+  const sh = sheet();
   const ids = sh.getRange(2, 1, Math.max(1, sh.getLastRow() - 1), 1).getValues().map(r => String(r[0]));
   const i = ids.indexOf(String(id));
   if (i < 0) throw Error('고객을 찾을 수 없습니다: ' + id);
   const row = i + 2;
   Object.keys(fields).forEach(k => {
-    if (EDITABLE.indexOf(k) < 0) return;
+    if (!C[k] || READONLY.indexOf(k) >= 0) return;
     let v = fields[k];
-    if ((k === '견적발송일' || k === '다음연락일') && v) v = new Date(v + 'T00:00:00+09:00');
+    if (DATES.indexOf(k) >= 0) v = v ? new Date(v + 'T00:00:00+09:00') : '';
     else v = clean(v, 2000);
     sh.getRange(row, C[k]).setValue(v);
   });
+  if (fields['1차전화'] && fields['1차전화'] !== '안 함' && !sh.getRange(row, C['첫연락일시']).getValue()) sh.getRange(row, C['첫연락일시']).setValue(new Date());
   if (fields['상태'] === '견적발송' && !sh.getRange(row, C['견적발송일']).getValue()) sh.getRange(row, C['견적발송일']).setValue(new Date());
   if (log) {
     const c = sh.getRange(row, C['연락기록']);
     c.setValue(stamp() + ' ' + clean(log, 500) + (c.getValue() ? '\n' + c.getValue() : ''));
   }
   return toObj(sh.getRange(row, 1, 1, COLS.length).getValues()[0]);
+}
+
+/* ---------- 매일 아침 8시 브리핑 ---------- */
+function dailyCheck() {
+  const data = sheet().getDataRange().getValues().slice(1);
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const days = d => d ? Math.floor((today - new Date(new Date(d).setHours(0, 0, 0, 0))) / 86400000) : null;
+  const live = ['미팅 전','미팅 예정','미팅 완료','견적발송'];
+  const promise = [], waiting = [], meet = [], fresh = [], quote = [], recon = [];
+  data.forEach(r => {
+    const g = k => r[C[k] - 1];
+    if (!g('접수번호') || live.indexOf(g('상태')) < 0) return;
+    const who = g('성함') + ' (' + g('연락처') + ', ' + [g('공간'), g('단지·현장명') || g('지역')].filter(Boolean).join(' ') + ')';
+    const pd = days(g('약속기한'));
+    if (g('약속내용') && pd !== null && pd >= 0) promise.push('· ' + who + ' — ' + g('약속내용') + (pd ? ' (' + pd + '일 지남)' : ' (오늘까지)'));
+    if (g('1차전화') === '안 함') fresh.push('· [' + g('등급') + '] ' + who);
+    const last = days(g('마지막연락일') || g('접수일시'));
+    if (last !== null && last >= 2 && g('1차전화') !== '안 함') waiting.push('· ' + who + ' — 마지막 연락 ' + last + '일 전');
+    const md = days(g('미팅일'));
+    if (md === -1) meet.push('· 내일 미팅: ' + who + (g('전날안내') === '완료' ? '' : ' — 전날 안내 문자 보내기'));
+    if (md === 0) meet.push('· 오늘 미팅: ' + who + (g('제일걱정') ? ' — 고객이 제일 걱정하는 것: ' + g('제일걱정') : ''));
+    if (g('상태') === '견적발송' && [3, 7].indexOf(days(g('견적발송일'))) >= 0) quote.push('· ' + who + ' — 견적 보낸 지 ' + days(g('견적발송일')) + '일');
+  });
+  data.forEach(r => {
+    const g = k => r[C[k] - 1];
+    const rd = days(g('재접촉예정일'));
+    if (['보류','종료'].indexOf(g('상태')) >= 0 && rd !== null && rd >= 0 && g('재접촉결과') !== '종료') recon.push('· ' + g('성함') + ' (' + g('연락처') + ') — ' + (g('보류·종료사유') || '') + (g('다시가능조건') ? ' · 다시 가능해지는 조건: ' + g('다시가능조건') : ''));
+  });
+  monthlyStats();
+  const parts = [];
+  if (promise.length) parts.push('■ 약속한 것 (가장 먼저)\n' + promise.join('\n'));
+  if (meet.length) parts.push('■ 미팅\n' + meet.join('\n'));
+  if (fresh.length) parts.push('■ 아직 첫 전화 전\n' + fresh.join('\n'));
+  if (waiting.length) parts.push('■ 연락 기다리게 한 지 2일 넘음\n' + waiting.join('\n'));
+  if (quote.length) parts.push('■ 견적 후 다시 연락할 때\n' + quote.join('\n'));
+  if (recon.length) parts.push('■ 보류 고객 다시 연락할 날\n' + recon.join('\n'));
+  const n = promise.length + meet.length + fresh.length + waiting.length + quote.length + recon.length;
+  if (n) mail('[오늘 할 일 ' + n + '건] 아침 브리핑', parts.join('\n\n') + '\n\n고객관리 앱: https://auctionterior.co.kr/crm.html');
+}
+
+function monthlyStats() {
+  const ss = SpreadsheetApp.getActive();
+  const data = ss.getSheetByName(SHEET).getDataRange().getValues().slice(1);
+  const m = {};
+  const hrs = (a, b) => (new Date(b) - new Date(a)) / 3600000;
+  data.forEach(r => {
+    const g = k => r[C[k] - 1];
+    if (!g('접수일시')) return;
+    const k = Utilities.formatDate(new Date(g('접수일시')), TZ, 'yyyy-MM');
+    const o = m[k] = m[k] || { n: 0, first: [], diag: 0, met: 0, won: 0, amt: 0, refuse: 0, src: {} };
+    o.n++;
+    if (g('첫연락일시')) o.first.push(hrs(g('접수일시'), g('첫연락일시')));
+    if (/작성 완료|통화로 대신/.test(g('사전진단서'))) o.diag++;
+    if (['미팅 완료','견적발송','계약'].indexOf(g('상태')) >= 0) o.met++;
+    if (g('상태') === '계약') { o.won++; o.amt += Number(g('계약금액(만원)')) || 0; }
+    if (/정중히 거절/.test(g('보류·종료사유'))) o.refuse++;
+    const s = g('알게된경로') || '미선택'; o.src[s] = (o.src[s] || 0) + 1;
+  });
+  const rows = [['월', '문의 수', '첫 연락까지(시간, 평균)', '진단서 작성률', '미팅까지 간 수', '계약', '미팅→계약률', '계약금액(만원)', '정중히 거절', '많이 들어온 경로']];
+  Object.keys(m).sort().reverse().forEach(k => {
+    const o = m[k];
+    const avg = o.first.length ? Math.round(o.first.reduce((a, b) => a + b, 0) / o.first.length * 10) / 10 : '';
+    const top = Object.entries(o.src).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([s, n]) => s + ' ' + n).join(', ');
+    rows.push([k, o.n, avg, o.n ? o.diag / o.n : 0, o.met, o.won, o.met ? o.won / o.met : 0, o.amt, o.refuse, top]);
+  });
+  const st = ss.getSheetByName(STATS) || ss.insertSheet(STATS);
+  st.clear();
+  st.getRange(1, 1, rows.length, rows[0].length).setValues(rows);
+  st.getRange(1, 1, 1, rows[0].length).setFontWeight('bold').setBackground('#2c2925').setFontColor('#f0e6d6');
+  if (rows.length > 1) { st.getRange(2, 4, rows.length - 1).setNumberFormat('0%'); st.getRange(2, 7, rows.length - 1).setNumberFormat('0%'); }
+  st.getRange(rows.length + 2, 1).setValue('목표: 첫 연락 0.5시간 안 · 진단서 작성 60% · 미팅→계약 50% 이상 · 거절도 10건 중 1~2건은 나오는 게 정상');
+  st.setFrozenRows(1);
+  sourceStats();
+}
+
+/** 유입경로별 성과: 어디서 온 문의가 실제 계약까지 가는지 */
+function sourceStats() {
+  const ss = SpreadsheetApp.getActive();
+  const data = ss.getSheetByName(SHEET).getDataRange().getValues().slice(1);
+  const m = {};
+  data.forEach(r => {
+    const g = k => r[C[k] - 1];
+    if (!g('접수일시')) return;
+    const s = g('알게된경로') || '미선택';
+    const o = m[s] = m[s] || [0, 0, 0, 0, 0, 0, 0, 0];
+    o[0]++;
+    if (['부재중 1','부재중 2','부재중 3','안 함','번호 오류'].indexOf(g('1차전화')) < 0 || g('2차전화') === '완료') o[1]++;
+    if (g('유효문의') === '예') o[2]++;
+    if (/작성 완료|통화로 대신/.test(g('사전진단서'))) o[3]++;
+    if (['미팅 완료','견적발송','계약'].indexOf(g('상태')) >= 0) o[4]++;
+    if (g('견적발송일') || ['견적발송','계약'].indexOf(g('상태')) >= 0) o[5]++;
+    if (g('상태') === '계약') { o[6]++; o[7] += Number(g('계약금액(만원)')) || 0; }
+  });
+  const pct = (a, b) => b ? a / b : '';
+  const rows = [['유입경로', '문의', '연락 성공', '유효문의', '진단서', '미팅', '견적', '계약', '계약금액(만원)', '연락 성공률', '유효문의율', '전체 계약률']];
+  Object.keys(m).sort((a, b) => m[b][0] - m[a][0]).forEach(s => { const o = m[s]; rows.push([s].concat(o, [pct(o[1], o[0]), pct(o[2], o[1]), pct(o[6], o[0])])); });
+  const st = ss.getSheetByName('유입경로성과') || ss.insertSheet('유입경로성과');
+  st.clear();
+  st.getRange(1, 1, rows.length, rows[0].length).setValues(rows);
+  st.getRange(1, 1, 1, rows[0].length).setFontWeight('bold').setBackground('#2c2925').setFontColor('#f0e6d6');
+  if (rows.length > 1) st.getRange(2, 10, rows.length - 1, 3).setNumberFormat('0%');
+  st.getRange(rows.length + 2, 1).setValue('문의 수보다 "유효문의"와 "계약"이 많은 경로에 시간과 돈을 쓰세요. 경로는 문의 때 고객이 고른 값입니다.');
+  st.setFrozenRows(1);
+}
+
+function testInquiry() {
+  saveInquiry({ name: '테스트', phone: '010-0000-0000', space: '아파트', scope: '전체 리모델링', size: '32', region: '용인시 수지구', place: '테스트아파트', budget: '3천~5천만원', timing: '1~3개월 이내', source: '네이버 검색', message: '테스트 문의입니다. 확인 후 이 줄은 지우셔도 됩니다.', agree: '동의', page: '/contact' });
+  SpreadsheetApp.getUi().alert('테스트 문의를 넣었습니다. 알림 메일이 왔는지 휴대폰에서 확인해 주세요.');
 }

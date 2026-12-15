@@ -14,7 +14,7 @@ form.addEventListener('submit',async e=>{e.preventDefault();err.hidden=true;
  if(!v('budget'))return fail('예산을 골라 주세요. 모르시면 "미정"을 고르시면 됩니다.',form.budget);
  if(!v('timing'))return fail('희망 공사 시기를 골라 주세요. 모르시면 "미정"을 고르시면 됩니다.',form.timing);
  if(!form.agree.checked)return fail('개인정보 수집·이용에 동의해 주셔야 접수할 수 있습니다.',form.agree);
- const data={};['name','phone','space','scope','size','region','budget','timing','source','message','company'].forEach(k=>data[k]=v(k));data.agree=true;data.page=location.pathname;data.referrer=document.referrer.slice(0,200);
+ const data={};['name','phone','space','scope','size','region','place','budget','timing','source','message','company'].forEach(k=>data[k]=v(k));data.agree=true;data.page=location.pathname;data.referrer=document.referrer.slice(0,200);
  btn.disabled=true;btn.textContent='접수 중...';
  try{const r=await fetch('/api/inquiry',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const d=await r.json().catch(()=>({}));if(!r.ok||!d.ok)throw Error(d.error||'접수 실패');
   form.hidden=true;done.hidden=false;done.focus();done.scrollIntoView({behavior:'smooth',block:'center'});
