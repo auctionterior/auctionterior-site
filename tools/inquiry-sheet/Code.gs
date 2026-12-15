@@ -35,7 +35,9 @@ const TZ = 'Asia/Seoul';
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('문의관리')
     .addItem('처음 설정하기', 'setup')
-    .addItem('구글폼 연결하기', 'linkForm')
+    .addItem('상담 신청서(구글폼) 새로 만들기', 'makeForm')
+    .addItem('상담 신청서 링크 보기', 'showFormLinks')
+    .addItem('다른 구글폼 연결하기', 'linkForm')
     .addItem('구글폼 기존 응답 가져오기', 'importForm')
     .addItem('알림 이메일 바꾸기', 'changeEmail')
     .addItem('연결 비밀값 다시 보기', 'showSecret')
@@ -236,6 +238,49 @@ function formId(v) { const m = String(v || '').match(/\/d\/(?:e\/)?([\w-]{20,})/
 function formTrigger(id) {
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'onFormSubmit').forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('onFormSubmit').forForm(id).onFormSubmit().create();
+}
+
+/** 이 계정에 상담 신청서(7문항) 구글폼을 만들고 바로 연결 */
+function makeForm() {
+  const ui = SpreadsheetApp.getUi();
+  const p = props();
+  if (p.getProperty('FORM_ID') && ui.alert('이미 연결된 상담 신청서가 있습니다', '새로 하나 더 만들어 연결할까요? (기존 폼과 응답은 그대로 남습니다)', ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
+  const f = FormApp.create('옥션테리어하우징 인테리어 상담 신청서');
+  f.setDescription('안녕하세요, 옥션테리어하우징입니다.\n1분이면 끝나요. 남겨 주시면 확인 후 당일 안에 연락드립니다.\n급하시면 010-9234-6906으로 바로 전화 주세요.');
+  f.setConfirmationMessage('신청이 접수되었습니다. 확인 후 당일 안에 연락드리겠습니다. 감사합니다.');
+  f.setCollectEmail(false);
+  f.setAllowResponseEdits(false);
+  f.setLimitOneResponsePerUser(false);
+  f.setShowLinkToRespondAgain(false);
+  f.addTextItem().setTitle('이름').setRequired(true);
+  f.addTextItem().setTitle('연락처').setHelpText('예: 010-1234-5678').setRequired(true)
+    .setValidation(FormApp.createTextValidation().setHelpText('휴대폰 번호를 확인해 주세요. 예: 010-1234-5678').requireTextMatchesPattern('^0[0-9]{1,2}-?[0-9]{3,4}-?[0-9]{4}$').build());
+  f.addMultipleChoiceItem().setTitle('공간 종류').setChoiceValues(['아파트', '빌라·주택', '상가', '사무실']).setRequired(true);
+  f.addTextItem().setTitle('지역').setHelpText('예: 용인 수지구 풍덕천동 / 단지 이름을 알면 같이 적어 주세요').setRequired(true);
+  f.addTextItem().setTitle('평수').setHelpText('대략이면 충분해요. 예: 32평').setRequired(true);
+  f.addMultipleChoiceItem().setTitle('희망 공사 시기').setChoiceValues(['1개월 안', '3개월 안', '미정']);
+  const src = f.addMultipleChoiceItem().setTitle('어떤 경로로 알게 되셨나요?').setChoiceValues(['인스타그램', '유튜브', '네이버 블로그', '네이버 검색', '지인 소개', '기타']);
+  f.addCheckboxItem().setTitle('개인정보 수집·이용 동의')
+    .setHelpText('수집 항목: 이름, 연락처, 공간 종류, 지역, 평수\n이용 목적: 인테리어 상담 연락과 현장 방문 안내\n보유 기간: 상담 종료 후 1년 뒤 파기\n동의하지 않으셔도 되지만, 이 경우 상담 연락을 드릴 수 없습니다.')
+    .setChoiceValues(['동의합니다']).setRequired(true);
+  p.setProperty('FORM_ID', f.getId());
+  formTrigger(f.getId());
+  const links = {};
+  ['인스타그램', '유튜브', '네이버 블로그'].forEach(v => links[v] = f.createResponse().withItemResponse(src.createResponse(v)).toPrefilledUrl());
+  p.setProperty('FORM_LINKS', JSON.stringify({ view: f.getPublishedUrl(), edit: f.getEditUrl(), links }));
+  try { const folder = DriveApp.getFileById(SpreadsheetApp.getActive().getId()).getParents(); if (folder.hasNext()) DriveApp.getFileById(f.getId()).moveTo(folder.next()); } catch (x) {}
+  showFormLinks();
+}
+
+function showFormLinks() {
+  const l = JSON.parse(props().getProperty('FORM_LINKS') || 'null');
+  const ui = SpreadsheetApp.getUi();
+  if (!l) { ui.alert('아직 만든 상담 신청서가 없습니다. 메뉴 > 상담 신청서(구글폼) 새로 만들기'); return; }
+  const html = '<div style="font:14px sans-serif;line-height:1.6">'
+    + '<p><b>고객용 주소</b><br><input style="width:100%" value="' + l.view + '" readonly></p>'
+    + Object.keys(l.links).map(k => '<p><b>' + k + '용 (경로 자동 선택)</b><br><input style="width:100%" value="' + l.links[k] + '" readonly></p>').join('')
+    + '<p><b>폼 고치기</b><br><a href="' + l.edit + '" target="_blank">편집 화면 열기</a></p></div>';
+  ui.showModalDialog(HtmlService.createHtmlOutput(html).setWidth(560).setHeight(420), '상담 신청서 링크');
 }
 
 function linkForm() {
