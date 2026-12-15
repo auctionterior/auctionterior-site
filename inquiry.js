@@ -1,6 +1,11 @@
 // 온라인 상담 신청 폼: 입력 확인 → /api/inquiry 로 전송 → 접수 완료 화면
 (()=>{'use strict';
 const form=document.getElementById('inquiry-form');if(!form)return;
+// 인스타·유튜브·블로그 링크에 ?from=insta 처럼 붙이면 '어떻게 알게 되셨나요'가 자동으로 채워짐
+const FROM={insta:'인스타그램',instagram:'인스타그램',youtube:'유튜브',yt:'유튜브',blog:'네이버 블로그',naver:'네이버 검색',kakao:'기타',sign:'현장 간판·현수막'};
+const from=(new URLSearchParams(location.search).get('from')||'').toLowerCase();
+if(FROM[from]){form.source.value=FROM[from];try{sessionStorage.setItem('iq-from',from)}catch{}}
+else{try{const f=sessionStorage.getItem('iq-from');if(FROM[f])form.source.value=FROM[f]}catch{}}
 const err=document.getElementById('iq-error'),btn=document.getElementById('iq-submit'),done=document.getElementById('iq-done');
 const phoneOk=v=>/^0\d{1,2}-?\d{3,4}-?\d{4}$/.test(v.replace(/\s/g,''));
 function fail(msg,el){err.textContent=msg;err.hidden=false;if(el){el.classList.add('iq-invalid');el.focus?.();el.scrollIntoView({behavior:'smooth',block:'center'})}}
