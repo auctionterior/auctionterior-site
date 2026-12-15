@@ -224,9 +224,9 @@ function saveDiag(d) {
 // 질문 제목에 들어 있는 낱말로 칸을 찾습니다. 폼에서 질문 문구를 조금 바꿔도 낱말이 남아 있으면 그대로 됩니다.
 const FORM_MAP = [
   [/성함|이름/, 'name'], [/연락처|전화번호|휴대폰/, 'phone'], [/이메일/, 'email'], [/연락.*시간대|통화.*시간/, 'callTime'],
-  [/경로|알게/, 'source'], [/주소|단지|지역|현장 위치/, 'address'], [/건물.*유형|공간.*유형/, 'space'], [/평수|면적/, 'size'],
+  [/경로|알게/, 'source'], [/주소|단지|지역|현장 위치/, 'address'], [/건물.*유형|공간.*(유형|종류)/, 'space'], [/평수|면적/, 'size'],
   [/현장.*상태/, 'siteState'], [/소유|계약 형태/, 'own'], [/공사 종류|공사.*선택/, 'scope'], [/철거|변경하고/, 'demo'],
-  [/스타일/, 'style'], [/불편|개선/, 'worry'], [/꼭 반영|반영하고/, 'must'], [/예산/, 'budget'], [/시작일/, 'start'],
+  [/스타일/, 'style'], [/불편|개선/, 'worry'], [/꼭 반영|반영하고/, 'must'], [/예산/, 'budget'], [/시작일/, 'start'], [/시기/, 'when'],
   [/입주|끝나야|완료일/, 'end'], [/방문/, 'visit'], [/다른.*업체/, 'other'], [/사진|영상|링크/, 'refs'], [/추가 문의|문의사항/, 'message'],
   [/개인정보/, 'agree'],
 ];
@@ -264,10 +264,10 @@ function formData(resp) {
   });
   const addr = d.address || '';
   const tok = addr.split(/\s+/).filter(Boolean);
-  d.region = tok.slice(0, 3).filter(t => /(도|시|군|구)$/.test(t)).join(' ') || tok.slice(0, 2).join(' ');
+  d.region = tok.length <= 3 ? addr : (tok.slice(0, 3).filter(t => /(도|시|군|구)$/.test(t)).join(' ') || tok.slice(0, 2).join(' '));
   d.place = addr;
   d.size = String(d.size || '').replace(/평\s*$/, '');
-  d.timing = timingOf(d.start, d.end);
+  d.timing = d.when ? ({ '1개월 안': '1개월 이내', '3개월 안': '1~3개월 이내' }[d.when] || d.when) : timingOf(d.start, d.end);
   d.agree = d.agree ? '동의(구글폼)' : '';
   d.message = [d.demo && '[철거·변경] ' + d.demo, d.message].filter(Boolean).join('\n');
   return d;
