@@ -84,3 +84,4 @@ details.tpl div,.tpl>div{white-space:pre-wrap;margin-top:6px}
 .pushcard b{font-size:15px}
 .pushcard .ghost{margin-top:8px}
 .pushcard .tpl{white-space:pre-wrap}
+.switch{display:flex;gap:6px;margin:0 0 12px}.switch button{flex:1;padding:10px;border-radius:10px;border:1px solid #3a3631;background:transparent;color:inherit;font:inherit}.switch button.on{background:#c8a67a;color:#1c1a18;border-color:#c8a67a;font-weight:600}
