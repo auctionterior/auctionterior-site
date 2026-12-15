@@ -46,3 +46,45 @@ body{font-weight:300}header{height:94px}.logo{color:#e6dac8;font-weight:500;lett
 .lightbox-thumb.active,.lightbox-thumb:hover,.lightbox-thumb:focus-visible{border-color:#c8a67a;opacity:1}
 .lightbox-thumb img{display:block;width:100%;height:100%;object-fit:cover}
 @media(max-width:650px){.portfolio-lightbox{padding:54px 10px 12px}.lightbox-thumbs-heading span{display:none}.lightbox-thumb{flex-basis:94px;height:64px}.lightbox-footer{margin-bottom:10px}.lightbox-stage{max-height:calc(100dvh - 235px)}}
+
+/* v11: 온라인 상담 신청 폼 */
+.inquiry-wrap{max-width:860px;padding-top:40px;border-top:1px solid #454039}
+.inquiry-title{font-size:clamp(28px,3.4vw,40px);font-weight:300;color:#e5d9c9;margin:10px 0}
+.inquiry-lead{font-size:14px;line-height:2;color:#b1a697;margin:0 0 34px}
+.inquiry-lead strong,.iq-done strong{color:#dfc9aa;font-weight:500}
+.inquiry-form{display:grid;gap:22px}
+.inquiry-form label,.inquiry-form legend{display:grid;gap:8px;font-size:13px;color:#d5c8b6;letter-spacing:0}
+.inquiry-form em{color:#c8a67a;font-style:normal}
+.inquiry-form fieldset{border:0;padding:0;margin:0}
+.inquiry-form legend{margin-bottom:10px}
+.iq-row{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.inquiry-form input:not([type=radio]):not([type=checkbox]),.inquiry-form select,.inquiry-form textarea{width:100%;background:#2c2925;border:1px solid #5a5148;color:#eee4d6;padding:14px 15px;font:inherit;font-size:15px;border-radius:0;appearance:none}
+.inquiry-form select{background-image:linear-gradient(45deg,transparent 50%,#c8a67a 50%),linear-gradient(135deg,#c8a67a 50%,transparent 50%);background-position:calc(100% - 20px) 50%,calc(100% - 15px) 50%;background-size:5px 5px;background-repeat:no-repeat;padding-right:40px}
+.inquiry-form input:focus,.inquiry-form select:focus,.inquiry-form textarea:focus{outline:none;border-color:#c8a67a}
+.inquiry-form .iq-invalid{border-color:#c7735f!important}
+.inquiry-form textarea{resize:vertical;line-height:1.7}
+.inquiry-form ::placeholder{color:#7d7368}
+.iq-chips{display:flex;flex-wrap:wrap;gap:8px}
+.iq-chips label{display:block;cursor:pointer}
+.iq-chips input{position:absolute;opacity:0;pointer-events:none}
+.iq-chips span{display:inline-block;border:1px solid #5a5148;padding:10px 16px;font-size:13px;color:#cfc2b0;transition:all .15s}
+.iq-chips input:checked+span{border-color:#c8a67a;background:#c8a67a;color:#1c1a18}
+.iq-chips input:focus-visible+span{outline:2px solid #c8a67a;outline-offset:2px}
+.iq-chips.iq-invalid span{border-color:#c7735f}
+.iq-hp{position:absolute!important;left:-9999px;width:1px;height:1px;opacity:0}
+.iq-privacy{background:#2c2925;border-left:2px solid #967b59;padding:18px 20px;font-size:12px;line-height:1.9;color:#b1a697}
+.iq-privacy p{margin:0 0 6px;color:#d5c8b6}
+.iq-privacy ul{margin:0 0 14px;padding-left:18px}
+.inquiry-form .iq-agree{display:flex;align-items:center;gap:10px;font-size:14px;cursor:pointer}
+.iq-agree input{width:20px;height:20px;accent-color:#c8a67a;margin:0}
+.iq-error{color:#e39a86;font-size:13px;line-height:1.8;margin:0}
+.iq-submit{background:#c8a67a;color:#1c1a18;border:0;padding:18px;font:inherit;font-size:15px;font-weight:500;letter-spacing:.08em;cursor:pointer}
+.iq-submit:hover{background:#d8b98d}
+.iq-submit:disabled{opacity:.6;cursor:wait}
+.iq-cta{max-width:560px}.iq-cta .iq-submit{display:block;text-align:center;text-decoration:none}.iq-note{margin-top:14px;font-size:13px;color:#8a8278}.iq-note a{color:inherit}
+.iq-done{border:1px solid #6d5d4b;padding:40px 34px;background:#2c2925}
+.iq-done h3{font-size:26px;font-weight:300;color:#e5d9c9;margin:10px 0}
+.iq-done p{font-size:14px;line-height:2;color:#b1a697}
+.iq-done a:not(.btn){text-decoration:underline;text-underline-offset:4px}
+.iq-done-tip{margin-top:20px}
+@media(max-width:800px){.iq-row{grid-template-columns:1fr}.inquiry-wrap{padding-top:30px}.iq-done{padding:30px 22px}}
