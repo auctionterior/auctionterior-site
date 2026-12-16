@@ -120,6 +120,7 @@ function doPost(e) {
     if (d.action === 'shareSave') return out({ ok: true, token: shareSave(d) });
     if (d.action === 'shareGet') return out(shareGet(d.token));
     if (d.action === 'office') return out({ ok: true, data: officeData() });
+    if (d.action === 'priceList') return out(Object.assign({ ok: true }, priceList()));
     if (d.action === 'pushGet') return out(Object.assign({ ok: true }, pushData()));
     if (d.action === 'pushSet') { if (!props().getProperty('VAPID')) props().setProperty('VAPID', JSON.stringify(d.vapid)); return out(Object.assign({ ok: true }, pushData())); }
     if (d.action === 'pushSub') { const subs = pushData().subs.filter(s => s.endpoint !== d.sub.endpoint); subs.push(Object.assign({}, d.sub, { label: d.label || '', at: stamp() })); props().setProperty('PUSH_SUBS', JSON.stringify(subs.slice(-10))); return out({ ok: true }); }
@@ -699,4 +700,18 @@ function sourceStats() {
 function testInquiry() {
   saveInquiry({ name: '테스트', phone: '010-0000-0000', space: '아파트', scope: '전체 리모델링', size: '32', region: '용인시 수지구', place: '테스트아파트', budget: '3천~5천만원', timing: '1~3개월 이내', source: '네이버 검색', message: '테스트 문의입니다. 확인 후 이 줄은 지우셔도 됩니다.', agree: '동의', page: '/contact' });
   SpreadsheetApp.getUi().alert('테스트 문의를 넣었습니다. 알림 메일이 왔는지 휴대폰에서 확인해 주세요.');
+}
+
+// 단가표: 대표님이 구글 시트에 '단가표' 탭을 만들어 원가를 채움(공개 저장소에는 단가·문구를 두지 않음)
+// 첫 줄 머리글: 번호 | 공정 | 항목 | 세부·기준 | 단위 | 원가 단가 | 비고 | 자동수량 | 안
+const PRICE = '단가표';
+function priceList() {
+  const sh = SpreadsheetApp.getActive().getSheetByName(PRICE);
+  if (!sh) return { rows: [], error: "구글 시트에 '" + PRICE + "' 탭이 없습니다." };
+  const v = sh.getDataRange().getValues();
+  let h = v.findIndex(r => String(r[0]).trim() === '번호');
+  if (h < 0) return { rows: [], error: "'" + PRICE + "' 탭 첫 칸에 '번호' 머리글이 없습니다." };
+  const head = v[h].map(x => String(x).trim());
+  const rows = v.slice(h + 1).filter(r => String(r[0]).trim()).map(r => { const o = {}; head.forEach((k, i) => { if (k) o[k] = r[i] instanceof Date ? '' : r[i]; }); return o; });
+  return { rows: rows, at: stamp() };
 }

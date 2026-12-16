@@ -421,4 +421,6 @@ window.addEventListener('hashchange',route);$('print').onclick=async()=>{const g
  if(VIEWABLE[curT()]){await showView(true);await Promise.all([...document.querySelectorAll('#view img')].map(i=>i.complete?0:new Promise(r=>{i.onload=i.onerror=r})))}window.print()};
 document.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('#doc')){e.target.classList.toggle('ask',String(e.target.value).includes(ASK));if($('askN'))$('askN').textContent=askLeft()+'곳'}});
 route();
+// 견적서 자동 만들기(docs-auto.js)가 쓰는 것
+window.DOCS={VIEWS,route,cu,key,stRead,$,esc,ymd,today,BRAND};
 })();
