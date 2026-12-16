@@ -46,7 +46,11 @@ main section{padding:28px 0 4px}
 h2{font-size:28px;margin-bottom:12px}
 .lead{color:var(--mute);margin:-4px 0 14px;font-size:14.5px}
 .asks{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
-.ask-c{border:2px solid var(--acc);border-radius:10px;padding:12px 16px;background:light-dark(#fff6f3,#2a1b17)}
+.ask-c{display:block;width:100%;text-align:left;cursor:pointer;border:2px solid var(--acc);border-radius:10px;padding:12px 16px;background:light-dark(#fff6f3,#2a1b17)}.ask-c:hover{background:light-dark(#ffece5,#33201b)}.ask-c .go{display:inline-block;margin-top:8px;font-size:13.5px;font-weight:800;color:var(--acc)}
+.acts{display:grid;gap:8px;margin-top:18px}.btn{display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:10px;font-weight:800;text-decoration:none;border:2px solid var(--acc);color:var(--acc);background:transparent;font-size:16px}.btn.pri{background:var(--acc);color:#fff}
+.say{width:100%;min-height:64px;font-size:15px;line-height:1.4;font-family:inherit;border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--card);color:var(--ink);resize:vertical}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:20;background:#191c1b;color:#fff;padding:10px 16px;border-radius:10px;font-size:14.5px;max-width:92vw;box-shadow:0 6px 20px rgba(0,0,0,.3)}
+.sheet a{color:var(--acc)}
 .ask-c .d{font-size:13px;color:var(--acc);font-weight:800}.ask-c .w{font-weight:800;font-size:16.5px}.ask-c p{margin:4px 0 0;font-size:14px;color:var(--mute)}
 .ho{display:grid;gap:8px}
 .ho-r{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;padding:9px 12px;border-radius:10px;background:var(--card);font-size:14.5px}
@@ -80,7 +84,7 @@ footer{color:var(--mute);font-size:13px;padding:26px 0 40px;border-top:1px solid
   <section><h2>인계 흐름</h2><p class="lead">지금 넘어가고 있는 일은 사무실 복도에서 직원이 서류를 들고 걸어가요.</p><div class="ho" id="ho"></div></section>
   <footer>현황은 구글 드라이브의 <code>AI사무실_현황.json</code> 한 파일에서 읽어요. 각 부서가 자기 항목을 고치면 이 화면이 바뀝니다. 방을 누르면 부서 상세가 열려요.</footer>
 </main>
-<div class="bg" id="bg"></div><aside class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-t"></aside>
+<div class="toast" id="toast" hidden></div><div class="bg" id="bg"></div><aside class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-t"></aside>
 <script>
 {
 const ICON={"진행":"작업 중…","대기":"대기","승인대기":"확인 요청!","완료":"완료 ✓"};
@@ -191,7 +195,7 @@ function texts(){const D=DATA.departments,cnt={};D.forEach(d=>cnt[d.status]=(cnt
 document.getElementById("counts").innerHTML=["진행","승인대기","대기","완료"].map(k=>`<div class="cnt"><span class="dot" style="--c:${st(k).c}"></span>${st(k).t} <b>${cnt[k]||0}</b></div>`).join("");
 const n=DATA.approvals.length;document.getElementById("upd").textContent=`${DATA.updated} 기준 · 부서 ${D.length}곳 · 대표님 확인할 일 ${n}건`;
 document.getElementById("ask-h").textContent=`대표님 승인 대기 ${n}건`;
-document.getElementById("asks").innerHTML=DATA.approvals.map(a=>`<div class="ask-c"><div class="d">${esc(byId[a.dept]?.name||a.dept)}</div><div class="w">${esc(a.what)}</div><p>${esc(a.how)}</p></div>`).join("")||`<p class="lead">지금은 승인할 일이 없어요.</p>`;
+document.getElementById("asks").innerHTML=DATA.approvals.map((a,i)=>`<button class="ask-c" data-ap="${i}"><div class="d">${esc(byId[a.dept]?.name||a.dept)} · ${a.kind==="todo"?"대표님 할 일":"승인 필요"}${a.since?` · ${esc(a.since)}부터`:""}</div><div class="w">${esc(a.what)}</div><p>${esc(a.how)}</p><span class="go">자세히 보고 승인하기 ›</span></button>`).join("")||`<p class="lead">지금은 승인할 일이 없어요.</p>`;
 const nm=id=>id==="all"?"전 부서":id==="ceo"?"대표님":byId[id]?.name||id;
 document.getElementById("ho").innerHTML=DATA.handoffs.map(h=>`<div class="ho-r"><b>${esc(nm(h.from))} → ${esc(nm(h.to))}</b><span>${esc(h.what)}</span><span class="dt">${esc(h.date)}</span>${chip(h.status)}</div>`).join("");
 document.getElementById("nowl").innerHTML=D.map(d=>`<button data-id="${esc(d.id)}"><b><span class="dot" style="--c:${st(d.status).c}"></span>${esc(d.name)}</b><span>${esc(d.bubble)}</span></button>`).join("");
@@ -202,14 +206,34 @@ function open(id){const d=byId[id];if(!d)return;const nm=k=>k==="all"?"전 부�
 const hs=DATA.handoffs.filter(h=>h.from===id||h.to===id||h.to==="all"),ap=DATA.approvals.filter(a=>a.dept===id);
 sheet.innerHTML=`<button class="x" id="x" aria-label="닫기">×</button>${chip(d.status)}<h3 id="sh-t">${esc(d.name)}</h3><div style="color:var(--mute)">${esc(d.role)}</div>
 <h4>지금 하는 일</h4><div>${esc(d.now)}</div>${d.blocked?`<h4>막힌 일</h4><div class="blk">${esc(d.blocked)}</div>`:""}
-${ap.length?`<h4>대표님 승인 필요</h4>${li(ap.map(a=>a.what))}`:""}<h4>다음 할 일</h4>${li(d.next)}<h4>한 일</h4>${li(d.done)}
+${ap.length?`<h4>대표님 승인 필요</h4><ul>${ap.map(a=>`<li><a href="#" data-ap="${DATA.approvals.indexOf(a)}">${esc(a.what)}</a></li>`).join("")}</ul>`:""}<h4>다음 할 일</h4>${li(d.next)}<h4>한 일</h4>${li(d.done)}
 <h4>주고받은 일</h4>${hs.length?`<ul>${hs.map(h=>`<li>${esc(nm(h.from))} → ${esc(nm(h.to))}: ${esc(h.what)} (${esc(st(h.status).t)})</li>`).join("")}</ul>`:"<p>없음</p>"}
 <div class="fold">부서 폴더: 부서/${esc(d.folder)}/ (작업중 · 완료 · 인계)</div>`;
 sheet.classList.add("on");bg.classList.add("on");const x=document.getElementById("x");x.onclick=close;x.focus();
 if(location.hash!=="#"+id)history.replaceState(null,"","#"+id)}
+const PROJ="https://claude.ai/code/project/chan_01A4wFSv7ErDt7mfyhRky9ws";
+function apUrl(a){let b=String(DATA.claude?.project||PROJ);if(!/^https:\/\/claude\.ai\//.test(b))b=PROJ;return a.thread&&/^cmsg_[A-Za-z0-9]+$/.test(a.thread)?`${b}?thread=${a.thread}`:b}
+function apText(a,k){const dn=byId[a.dept]?.name||a.dept;
+if(k==="fix")return `[수정 요청] ${dn} · ${a.what}\n수정할 점: `;
+return a.kind==="todo"?`[대표 완료] ${dn} · ${a.what}\n다 했어요. 다음 단계 진행해 주세요.`:`[대표 승인] ${dn} · ${a.what}\n승인합니다. 진행해 주세요.`}
+function toast(t){const e=document.getElementById("toast");e.textContent=t;e.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>e.hidden=true,4000)}
+function openAp(i){const a=DATA.approvals[i];if(!a)return;const dn=byId[a.dept]?.name||a.dept,url=apUrl(a),todo=a.kind==="todo";
+sheet.innerHTML=`<button class="x" id="x" aria-label="닫기">×</button>${chip("승인대기")}<h3 id="sh-t">${esc(a.what)}</h3><div style="color:var(--mute)">${esc(dn)}${a.since?` · ${esc(a.since)}부터 기다리는 중`:""}</div>
+<h4>무엇인가요</h4>${a.detail?.length?li(a.detail):`<div>${esc(a.how)}</div>`}
+${a.detail?.length?`<h4>어떻게 하면 되나요</h4><div>${esc(a.how)}</div>`:""}
+${a.links?.length?`<h4>자료</h4><ul>${a.links.filter(l=>/^https:\/\//.test(l.url||"")).map(l=>`<li><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.title)}</a></li>`).join("")}</ul>`:""}
+${a.after?`<h4>${todo?"다 하시면":"승인하시면"}</h4><div class="blk" style="border-color:#26a364;background:color-mix(in srgb,#26a364 10%,transparent)">${esc(a.after)}</div>`:""}
+<div class="acts"><a class="btn pri" href="${esc(url)}" target="_blank" rel="noopener" data-copy="ok" data-i="${i}">${todo?"다 했어요 · Claude에 알리기":"승인하고 Claude에 전달"}</a>
+<a class="btn" href="${esc(url)}" target="_blank" rel="noopener" data-copy="fix" data-i="${i}">수정 요청하기</a></div>
+<h4>Claude에 보낼 문장</h4><textarea class="say" id="say" readonly>${esc(apText(a,"ok"))}</textarea>
+<p class="fold">버튼을 누르면 이 문장이 복사되고 ${esc(dn)} 대화가 열려요. 입력칸에 붙여넣고 보내면 바로 이어서 작업해요.</p>`;
+sheet.classList.add("on");bg.classList.add("on");const x=document.getElementById("x");x.onclick=close;x.focus()}
+sheet.addEventListener("click",e=>{const c=e.target.closest("[data-copy]");if(c){const a=DATA.approvals[+c.dataset.i],t=apText(a,c.dataset.copy);document.getElementById("say").value=t;
+try{navigator.clipboard.writeText(t).then(()=>toast("복사했어요. 열린 Claude 대화 입력칸에 붙여넣고 보내 주세요."),()=>toast("복사가 막혔어요. 아래 문장을 길게 눌러 복사해 주세요."))}catch(_){toast("아래 문장을 길게 눌러 복사해 주세요.")}return}
+const l=e.target.closest("[data-ap]");if(l){e.preventDefault();openAp(+l.dataset.ap)}});
 function close(){sheet.classList.remove("on");bg.classList.remove("on");if(location.hash)history.replaceState(null,"",location.pathname+location.search)}
 bg.onclick=close;document.addEventListener("keydown",e=>{if(e.key==="Escape")close()});
-document.body.addEventListener("click",e=>{const t=e.target.closest("[data-id],[data-ceo]");if(!t||sheet.contains(t))return;if(t.dataset.ceo){document.getElementById("ask-h").scrollIntoView({behavior:"smooth"});return}open(t.dataset.id)});
+document.body.addEventListener("click",e=>{const q=e.target.closest(".ask-c[data-ap]");if(q){openAp(+q.dataset.ap);return}const t=e.target.closest("[data-id],[data-ceo]");if(!t||sheet.contains(t))return;if(t.dataset.ceo){document.getElementById("ask-h").scrollIntoView({behavior:"smooth"});return}open(t.dataset.id)});
 window.addEventListener("hashchange",()=>{const k=location.hash.slice(1);if(byId&&byId[k])open(k)});
 fetch("/api/office",{cache:"no-store",credentials:"same-origin"}).then(async r=>{const j=await r.json().catch(()=>({}));
 if(!r.ok&&/\.pages\.dev$|^localhost$|^127\./.test(location.hostname)){const x=await fetch("office-demo.json",{cache:"no-store"});if(x.ok)return x.json()}
