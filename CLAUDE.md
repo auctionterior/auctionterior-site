@@ -3,6 +3,9 @@
 이 저장소는 **공개**입니다. 비밀값(API 키, SECRET, 토큰), 고객 개인정보, 회사 내부 현황은 절대 커밋하지 않습니다.
 비밀값은 Cloudflare 환경변수나 Apps Script 스크립트 속성에만 둡니다.
 
+## 부동산 정보는 공공데이터포털에서 먼저 (대표님 지시 2026-12-16)
+부동산 관련 정보(단지 준공·세대수·층·난방·엘리베이터·주차, 관리비, 실거래가, 건축물대장 등)가 필요하면 자료①뿐 아니라 어떤 일에서든 **무조건 공공데이터포털(data.go.kr)에서 먼저** 찾아 대표님께 알린다. 없을 때만 인터넷 검색, 그때는 그렇다고 밝힌다. 출처와 찾은 단지 이름을 함께 적고, 어디에도 없으면 지어내지 않는다. 인증키는 Cloudflare `DATA_GO_KR_KEY`에만 둔다.
+
 ## 구조 한눈에
 - 홈페이지: 정적 HTML + `functions/` (Cloudflare Pages Functions)
 - 고객관리 앱: `crm.html` / `crm.js` / `crm-text.js`(문자 문안) → `/api/crm` → Apps Script(`tools/inquiry-sheet/Code.gs`) → 구글 시트 '문의목록'
