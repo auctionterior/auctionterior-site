@@ -173,19 +173,19 @@ async function budget(){const nm=cu['단지·현장명']||[cu.지역,cu.평수&&
 
 /* ---------- 현장 진단표 ---------- */
 function check(){
- const rows=commercial?[['전기','인입 용량(kW) · 분전반 상태'],['설비','급수·배수 위치, 바닥 배수 구배'],['공조·환기','급배기 위치, 덕트 경로'],['소방','감지기·스프링클러·유도등 위치'],['바닥','레벨·균열·기존 마감'],['벽·천장','구조벽 여부, 천장고, 기존 텍스'],['창호·출입구','파사드, 셔터, 유리'],['화장실','위치·공용 여부'],['간판','설치 위치·건물 규정'],['원상복구','임대인 요구 범위'],['반입 동선','엘리베이터·주차·작업 시간']]
- :[['창호','샷시 상태, 결로, 단열'],['바닥','들뜸·레벨, 기존 마감 종류'],['벽체','균열, 구조벽(철거 불가) 확인'],['천장','처짐·누수 흔적, 천장고'],['욕실 방수','누수, 타일 들뜸, 아랫집 민원 이력'],['급수·배수 배관','수압, 배관 노후, 배수 속도'],['전기','분전반 용량, 콘센트 위치, 접지'],['결로·곰팡이','발코니·외벽·붙박이장 뒤'],['주방','배관·가스 위치, 환기'],['문·문틀','뒤틀림, 교체 여부'],['발코니','확장 여부, 확장 가능 여부'],['환기','욕실 환풍기, 주방 후드 배기']];
- $('doc').innerHTML=`
- <div class="head"><h1>현장 진단표</h1>${BRAND}</div>
- <table><tr><th>고객명</th><td>${inp('name',cu.성함)}</td><th>진단일</th><td>${inp('date',ymd(today))}</td></tr><tr><th>주소</th><td colspan="3">${inp('addr',cu.지역)}</td></tr><tr><th>공간 · 평수</th><td>${inp('space',[cu.공간,cu.평수&&cu.평수+'평'].filter(Boolean).join(' · '))}</td><th>준공 연도 · 구조</th><td>${inp('year','','예: 2004년 · 벽식')}</td></tr><tr><th>참석자</th><td>${inp('who','박정훈')}</td><th>고객 동석</th><td>${inp('with','')}</td></tr></table>
- <h2>항목별 상태</h2>
- <table class="chk"><thead><tr><th>항목</th><th>양호</th><th>보수</th><th>교체</th><th>확인 내용 · 메모</th></tr></thead><tbody>
- ${rows.map(([n,h],i)=>`<tr class="keep"><td><b>${esc(n)}</b><div class="small">${esc(h)}</div></td>${['양호','보수','교체'].map(v=>`<td><input type="radio" name="r${i}" data-k="r${i}:${v}"></td>`).join('')}<td><textarea data-k="m${i}"></textarea></td></tr>`).join('')}
- </tbody></table>
- <h2>실측 · 확인 사항</h2><table><tr><th>실측 완료</th><td>${opts('meas',['도면 확보','전체 실측','천장고','창호 사이즈','주방·욕실 상세'])}</td></tr><tr><th>사진 촬영</th><td>${opts('photo',['전체 공간','문제 부위','분전반','배관·계량기','공용부(승강기·복도)'])}</td></tr><tr><th>관리 규정</th><td><textarea data-k="rule" placeholder="공사 가능 시간, 동의서·보증금, 승강기 보양, 소음 규정"></textarea></td></tr></table>
- <h2>종합 의견</h2><table><tr><th style="width:110px">꼭 해야 할 공사</th><td><textarea data-k="must"></textarea></td></tr><tr><th>추천 공사</th><td><textarea data-k="rec"></textarea></td></tr><tr><th>주의·위험 요소</th><td><textarea data-k="risk"></textarea></td></tr><tr><th>예상 공사기간</th><td>${inp('days','','예: 약 5주')}</td></tr></table>
- <p class="small">· 본 진단표는 육안 및 간이 점검 결과이며, 철거 후 숨은 하자가 발견되면 고객님과 협의 후 진행합니다.</p>
- <div class="sign"><span>진단자: (주)옥션테리어하우징 박정훈</span><span>고객 확인: ____________ (서명)</span></div>`;
+ const rows=commercial?[['전기','인입 용량·분전반'],['설비·배수','급수·배수 위치'],['공조·환기','급배기·덕트'],['소방','감지기·스프링클러'],['바닥','레벨·균열'],['벽·천장','구조벽·천장고'],['원상복구','임대인 요구 범위'],['반입 동선','승강기·주차·작업 시간']]
+ :[['창호','샷시·결로·외풍'],['바닥','들뜸·레벨·기존 마감'],['벽·천장','균열·구조벽·누수 흔적'],['욕실','방수·타일 들뜸·누수 이력'],['주방','배관·가스·환기'],['배관','수압·배수 속도'],['전기','분전반·콘센트·접지'],['결로·곰팡이','발코니·외벽·붙박이장 뒤']];
+ const chips=(k,list,type='radio')=>`<div class="mt-chips">${list.map(([v,l])=>`<label class="mt-chip"><input type="${type}" name="${k}" data-k="${k}:${esc(v)}"><span>${l}</span></label>`).join('')}</div>`;
+ $('doc').innerHTML=`<div class="mt">
+ <div class="mt-top"><span class="mt-tag">현장에서 체크 · 고객 확인용</span><h1>현장 진단표</h1><p>${esc(cu.성함||'고객')} 님 · ${esc([cu['단지·현장명']||cu.지역,cu.평수&&String(cu.평수).replace(/평$/,'')+'평'].filter(Boolean).join(' · ')||'현장')} · ${ymd(today)}</p></div>
+ <section class="mt-card"><h2>공간별 상태</h2>
+  ${rows.map(([n,h],i)=>`<div class="mt-h"><div class="mt-hn"><b>${esc(n)}</b><small>${esc(h)}</small></div>${chips('r'+i,[['양호','양호'],['보수','보수'],['교체','교체']])}${inp('m'+i,'','메모')}</div>`).join('')}</section>
+ <section class="mt-card"><h2>챙길 것</h2>${chips('done',[['실측','📏 실측'],['사진','📷 사진'],['분전반','⚡ 분전반·계량기'],['규정','📋 관리 규정']],'checkbox')}
+  ${inp('rule','','관리 규정: 공사 시간, 승강기 보양, 동의서')}</section>
+ <section class="mt-card"><h2>종합</h2><div class="mt-two"><label class="mt-f"><span>꼭 해야 할 공사</span>${ta('must','','',2)}</label><label class="mt-f"><span>주의할 것</span>${ta('risk','','',2)}</label></div>
+  <label class="mt-f"><span>예상 공사기간</span>${inp('days','','예: 약 5주')}</label></section>
+ <p class="small">· 육안·간이 점검 결과입니다. 철거 후 숨은 하자가 나오면 고객님과 협의 후 진행합니다.</p>
+ <div class="sign"><span>진단자: (주)옥션테리어하우징 박정훈</span><span>고객 확인: ____________ (서명)</span></div></div>`;
  persist('check')}
 
 /* 설문지·진단표 입력값을 이 기기에 임시 저장 */
@@ -264,64 +264,48 @@ function sumCard(o){const li=a=>(a||[]).filter(Boolean).map(x=>`<li>${esc(x)}</l
  <p class="mt-note">AI가 받아쓰기로 정리한 것입니다. 틀린 곳이 있을 수 있으니 전문과 함께 확인해 주세요.</p><button class="mt-recsub" id="sumApply">판단표 빈 칸에 넣기</button></div>`}
 function sumApply(o){const s=stRead('meet');const put=(k,v)=>{if(v&&!String(s[k]||'').trim())s[k]=v};
  if(o.plan&&o.plan!=='?'&&!['A','B','C','?'].some(p=>s['plan:'+p]))s['plan:'+o.plan]=true;
- put('bTarget',o.budgetTarget);put('bMax',o.budgetMax);if(o.budgetState&&!['확정','범위','미확정'].some(p=>s['bState:'+p]))s['bState:'+o.budgetState]=true;
- put('sKey',o.keyDate);put('sStart',o.startDate);put('sMove',o.moveDate);put('whoMemo',o.decider);
- put('nPromise',(o.promises||[]).join('\n'));put('nCustomer',(o.customerTodo||[]).join('\n'));
+ put('bTarget',o.budgetTarget);put('bMax',o.budgetMax);put('sStart',o.startDate);put('sMove',o.moveDate);
+ put('nPromise',[...(o.promises||[]),...(o.customerTodo||[]).map(x=>'고객: '+x)].join('\n'));
  (o.judgments||[]).forEach(j=>{let i=[...Array(8).keys()].find(i=>String(s['jn'+i]||'').replace(/\s/g,'')===String(j.item).replace(/\s/g,''));if(i==null)i=[...Array(8).keys()].find(i=>!String(s['jn'+i]||'').trim());if(i==null)return;
-  s['jn'+i]=s['jn'+i]||j.item;if(j.verdict!=='미정'){['반영','수정','제외','추가'].forEach(v=>s['j'+i+':'+v]=v===j.verdict)}put('jr'+i,j.reason?'이유: '+j.reason:'');put('ja'+i,j.alt?'대안: '+j.alt:'');
-  if(j.customer!=='미정'){['동의','고민','다른안'].forEach(v=>s['jf'+i+':'+v]=v===j.customer)}});
+  s['jn'+i]=s['jn'+i]||j.item;const v=j.verdict==='추가'?'반영':j.verdict;if(v!=='미정'){['반영','수정','제외'].forEach(x=>s['j'+i+':'+x]=x===v)}put('jr'+i,[j.reason,j.alt&&'대안: '+j.alt].filter(Boolean).join(' · '))});
  stWrite('meet',s);meetSync(true);meet()}
-/* ---------- 미팅 판단표 (대표님만 보는 한 장 · 미팅 중 휴대폰으로 체크) · 4강 전문가 판단표 + 예산 경계 + 결정권자 ---------- */
+/* ---------- 미팅 판단표 (대표님만 봄 · 녹음 → 범위 정하기 → 다음 약속) ---------- */
 function meet(){
  try{const sv=cu.미팅판단표?JSON.parse(cu.미팅판단표):null,lo=stRead('meet');if(sv&&(!Object.keys(lo).length||String(sv._at||'')>String(lo._at||''))){stWrite('meet',sv);localStorage.setItem(key('meet')+':init','1')}}catch{}
  const da={};String(cu.진단서답변||'').split('\n').forEach(l=>{const m=l.match(/^([^:]{1,30}):\s?(.*)$/);if(m)da[m[1].trim()]=m[2].trim()});
  const d=AI||{},g=d.budget||{},rep=stRead('report'),bud=stRead('budget');
  const worry=cu.제일걱정||da['가장 피하고 싶은 일']||'',money=da['예산']||(cu.예산메모||'').split('/')[0].trim(),when=da['희망 시기']||cu.희망시기||'';
  const ag=[1,2,3].map(i=>String(rep['ag'+i]||'').replace(/^[①②③]\s*/,'')).filter(Boolean);if(!ag.length)(d.agenda||[]).forEach(x=>ag.push(x));
- // 판단할 요구: 고객이 지키고 싶은 것 → 반영 후보, 줄여도 된다고 한 것·힘 뺄 곳 → 제외 후보, 금액이 갈리는 결정 → 판단 필요
+ // 범위 정하기: 지키고 싶은 것 → 반영, 금액이 갈리는 결정 → 판단 필요, 줄여도 되는 것 → 제외
  const rows=[],seen=new Set(),add=(n,j,r)=>{n=String(n||'').trim();const k=n.replace(/\s/g,'').slice(0,8);if(!n||seen.has(k)||rows.length>=6)return;seen.add(k);rows.push({n,j,r:String(r||'').trim()})};
- add(da['꼭 지키고 싶은 것']||cu.중요한곳,'반영','고객이 꼭 지키고 싶다고 한 것');
+ add(da['꼭 지키고 싶은 것']||cu.중요한곳,'반영','고객이 꼭 지키고 싶다고 함');
  (g.up||[]).forEach(x=>add(x.item,'반영',x.reason));
  (g.forks||[]).forEach(x=>add(x.item,'',x.decide));
- add(da['줄여도 되는 것']||cu.안해도되는것,'제외','고객이 줄여도 된다고 한 것');
+ add(da['줄여도 되는 것']||cu.안해도되는것,'제외','고객이 줄여도 된다고 함');
  (d.skips||[]).forEach(x=>add(x.item,'제외',x.reason));
  const base=rows.length;while(rows.length<Math.min(base+2,8))rows.push({n:'',j:'',r:''});
- const J=[['반영','✅','그대로'],['수정','🔄','목적은 두고 방법을 바꿈'],['제외','✋','권하지 않음'],['추가','➕','전문가 제안']];
  const chips=(k,list,type='radio')=>`<div class="mt-chips">${list.map(([v,l])=>`<label class="mt-chip"><input type="${type}" name="${k}" data-k="${k}:${esc(v)}"><span>${l}</span></label>`).join('')}</div>`;
  const fld=(k,lab,ph='',v='')=>`<label class="mt-f"><span>${esc(lab)}</span>${inp(k,v,ph)}</label>`;
- const plan=bud.p1||'',pl=i=>{const v=String(bud['p'+i]||'').trim();return v?' · '+v+'만 원':''};
+ const pl=i=>{const v=String(bud['p'+i]||'').trim();return v?' '+v+'만':''};
  $('doc').innerHTML=`<div class="mt">
  <div class="mt-rec no-print" id="recBar"></div>
  <div class="no-print" id="sttBox"></div>
- <div class="mt-top"><span class="mt-tag">대표님만 보는 자료 · 고객에게 보내지 않음</span><h1>미팅 판단표</h1><span class="mt-saved no-print" id="meetSaved">${cu.접수번호?'고치면 앱에 자동 저장됩니다':'고객관리에서 고객을 고르고 들어오면 앱에 저장됩니다'}</span><p>${esc(cu.성함||'고객')} 님 · ${esc([cu['단지·현장명']||cu.지역,cu.평수&&String(cu.평수).replace(/평$/,'')+'평'].filter(Boolean).join(' · ')||'현장')}${cu.미팅일?' · 미팅 '+esc(cu.미팅일):''}</p></div>
- <section class="mt-card"><h2>고객 한눈에</h2><div class="mt-tiles">
+ <div class="mt-top"><span class="mt-tag">대표님만 보는 자료 · 고객에게 보내지 않음</span><h1>미팅 판단표</h1><p>${esc(cu.성함||'고객')} 님 · ${esc([cu['단지·현장명']||cu.지역,cu.평수&&String(cu.평수).replace(/평$/,'')+'평'].filter(Boolean).join(' · ')||'현장')}${cu.미팅일?' · 미팅 '+esc(cu.미팅일):''}</p><span class="mt-saved no-print" id="meetSaved">${cu.접수번호?'누르면 앱에 자동 저장됩니다':'고객관리에서 고객을 고르고 들어오면 앱에 저장됩니다'}</span></div>
+ <section class="mt-card mt-sum0"><div class="mt-tiles">
   <div class="mt-tile hot"><span>제일 걱정</span><b>${esc(worry||'진단서에 없음')}</b></div>
   <div class="mt-tile"><span>진단서 예산</span><b>${esc(money||'아직 모름')}</b></div>
   <div class="mt-tile"><span>희망 시기</span><b>${esc(when||'아직 모름')}</b></div></div>
   ${ag.length?`<h3>오늘 꼭 정할 것</h3><ol class="mt-ag">${ag.map((x,i)=>`<li><label><input type="checkbox" data-k="agok${i}"> <span>${esc(x)}</span></label></li>`).join('')}</ol>`:''}</section>
- <section class="mt-card"><h2>① 전문가 판단표</h2><p class="mt-note">요구마다 판단을 고르고 이유와 대안을 남깁니다. 판단은 분명하게, 선택은 고객이 합니다.</p>
-  <div class="mt-legend">${J.map(([v,e,h])=>`<span>${e} ${v} <small>${h}</small></span>`).join('')}</div>
-  ${rows.map((r,i)=>`<div class="mt-row${r.n?'':' blank'}">
-   <div class="mt-rq">${inp('jn'+i,r.n,'고객 요구 (예: 거실 벽 전체 수납)')}</div>
-   ${chips('j'+i,J.map(([v,e])=>[v,e+' '+v]))}
-   ${ta('jr'+i,r.r?'이유: '+r.r:'','이유: 고객이 말한 기준과 연결해서',3)}
-   ${ta('ja'+i,'','대안: 대신 이렇게',1)}
-   <div class="mt-fin"><span>고객 선택</span>${chips('jf'+i,[['동의','동의'],['고민','고민 중'],['다른안','다른 안']])}</div></div>`).join('')}
-  ${rows.some(r=>r.j)?`<p class="mt-note">미리 골라 둔 판단은 진단서·AI 초안 기준 추천입니다. 미팅에서 바꿔 주세요.</p>`:''}</section>
- <section class="mt-card"><h2>② 고객이 기우는 안</h2>${chips('plan',[['A','A 필수형'+pl(0)],['B','B 추천형 ★'+pl(1)],['C','C 완성형'+pl(2)],['?','아직 모름']])}
-  ${ta('planWhy','','왜 그 안인지 (고객이 한 말 그대로)',2)}</section>
- <section class="mt-card"><h2>③ 예산 경계</h2><p class="mt-note">가치를 먼저 정리한 뒤에 묻습니다. "가능하면 이 안에서"와 "이 이상은 싫다"를 나눠서 적습니다.</p>
-  <div class="mt-two">${fld('bTarget','목표 예산','예: 5,000만 원 전후')}${fld('bMax','상한선','예: 5,500만 원')}</div>
-  <h3>예산 상태</h3>${chips('bState',[['확정','확정'],['범위','범위만 확인'],['미확정','미확정']])}
-  <h3>원하는 공사와 맞는지</h3>${chips('bFit',[['적합','🟢 적합'],['조정','🟡 조정 필요'],['여유','🔵 여유']])}</section>
- <section class="mt-card"><h2>④ 일정</h2><div class="mt-two">${fld('sKey','잔금·열쇠 받는 날','예: 3월 2일')}${fld('sStart','공사 시작 가능일','예: 3월 3일')}${fld('sMove','입주 날짜',when)}${fld('sRule','공사 가능 시간·관리 규정','예: 평일 9~17시')}</div>
-  <h3>일정 여유</h3>${chips('sFit',[['충분','충분'],['빠듯','빠듯함'],['불가','이 일정은 어려움']])}</section>
- <section class="mt-card"><h2>⑤ 결정권자</h2>${chips('who',[['본인','본인'],['배우자','배우자'],['부부','부부 함께'],['부모님','부모님'],['기타','기타']],'checkbox')}
-  <h3>오늘 결정권자가 함께 왔나요</h3>${chips('whoIn',[['예','예'],['아니요','아니요 · 다시 설명 필요']])}
-  ${ta('whoMemo','','결정권자가 중요하게 보는 것',1)}</section>
- <section class="mt-card"><h2>⑥ 다음 단계와 약속</h2><div class="mt-two">${fld('nMeasure','실측 날짜','예: 12월 20일 오전')}${fld('nQuote','견적 전달 날짜','예: 실측 후 3일 안')}</div>
-  ${ta('nPromise',cu.약속내용||'','우리가 한 약속 (그대로 적기)',2)}${ta('nCustomer','','고객이 할 일 (평면도, 사진, 가족과 상의 등)',2)}</section>
- <section class="mt-card"><h2>놓치지 말 것</h2><ul class="mt-check">${['예산은 원하는 것을 먼저 정리한 뒤에 묻기','요구마다 판단 · 이유 · 대안 남기기','"안 하셔도 됩니다"를 말할 곳 짚기','결정권자에게 같은 설명이 가는지 확인','끝나기 전에 오늘 정한 것을 소리 내어 요약','다음 연락 날짜를 정하고 나오기'].map((x,i)=>`<li><label><input type="checkbox" data-k="ck${i}"> <span>${esc(x)}</span></label></li>`).join('')}</ul></section>
+ <section class="mt-card"><h2>① 고객과 범위 정하기</h2>
+  ${rows.map((r,i)=>`<div class="mt-row${r.n?'':' blank'}">${inp('jn'+i,r.n,'고객 요구 (예: 거실 수납장)')}${chips('j'+i,[['반영','✅ 반영'],['수정','🔄 바꿔서'],['제외','✋ 제외']])}${inp('jr'+i,r.r,'이유 · 대안 한 줄')}</div>`).join('')}
+  <div class="mt-grid">
+   <div><h3>기우는 안</h3>${chips('plan',[['A','A'+pl(0)],['B','B★'+pl(1)],['C','C'+pl(2)],['?','미정']])}</div>
+   <div><h3>예산</h3><div class="mt-two">${fld('bTarget','목표','예: 5,000만')}${fld('bMax','상한','예: 5,500만')}</div></div>
+   <div><h3>일정</h3><div class="mt-two">${fld('sStart','공사 시작','예: 3월 3일')}${fld('sMove','입주',when)}</div></div>
+   <div><h3>결정권자</h3>${chips('who',[['본인','본인'],['배우자','배우자'],['부부','부부'],['부모님','부모님']],'checkbox')}${chips('whoIn',[['예','오늘 함께 옴'],['아니요','다시 설명 필요']])}</div>
+  </div></section>
+ <section class="mt-card"><h2>② 다음 약속</h2><div class="mt-two">${fld('nMeasure','실측','예: 12월 20일 오전')}${fld('nQuote','견적 전달','예: 실측 후 3일 안')}</div>
+  ${ta('nPromise',cu.약속내용||'','우리가 한 약속 · 고객이 할 일',2)}</section>
  </div>`;
  persist('meet');
  recIdle();sttBox();if(!$('doc').dataset.meetBound){$('doc').dataset.meetBound=1;$('doc').addEventListener('input',()=>meetSync());$('doc').addEventListener('change',()=>meetSync())}
