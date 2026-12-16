@@ -238,14 +238,14 @@ async function dUpload(){const m=$('drawMsg'),b=$('drawUp');if(!cu.접수번호)
 /* 진단표 숫자 칸 (견적 수량의 바탕) · 개수만큼 사이즈 줄이 생김 */
 const nIn=(k,lab,u,ph='')=>`<label class="mt-f mt-n"><span>${esc(lab)}</span><span class="mt-u"><input data-k="${k}" inputmode="decimal" placeholder="${esc(ph)}"><em>${esc(u)}</em></span></label>`;
 const REP={
- bath:{n:'nBath',max:6,lab:'욕실',row:i=>`<b>욕실 ${i+1}</b><span class="mt-sz"><input data-k="bw${i}" inputmode="numeric" placeholder="가로"><i>×</i><input data-k="bd${i}" inputmode="numeric" placeholder="세로"><em>mm</em></span>
+ bath:{n:'nBath',max:8,lab:'욕실',row:i=>`<b>욕실 ${i+1}</b><span class="mt-sz"><input data-k="bw${i}" inputmode="numeric" placeholder="가로"><i>×</i><input data-k="bd${i}" inputmode="numeric" placeholder="세로"><em>mm</em></span>
   <div class="mt-chips">${[['바닥','방수 바닥만'],['벽일부','바닥+벽 1.2m'],['벽전체','바닥+벽 전체'],['없음','방수 안 함']].map(([v,l])=>`<label class="mt-chip"><input type="radio" name="bwp${i}" data-k="bwp${i}:${v}"><span>${l}</span></label>`).join('')}</div>
   <span class="mt-sz"><input data-k="bwa${i}" inputmode="decimal" placeholder="방수 면적"><em>㎡</em></span>`},
- door:{n:'nDoor',max:15,lab:'문',row:i=>`<b>문 ${i+1}</b><input data-k="dl${i}" placeholder="위치 (예: 안방)"><span class="mt-sz"><input data-k="dw${i}" inputmode="numeric" placeholder="폭"><i>×</i><input data-k="dh${i}" inputmode="numeric" placeholder="높이"><em>mm</em></span>
+ door:{n:'nDoor',max:30,lab:'문',row:i=>`<b>문 ${i+1}</b><input data-k="dl${i}" placeholder="위치 (예: 안방)"><span class="mt-sz"><input data-k="dw${i}" inputmode="numeric" placeholder="폭"><i>×</i><input data-k="dh${i}" inputmode="numeric" placeholder="높이"><em>mm</em></span>
   <div class="mt-chips">${[['유지','유지'],['필름','필름'],['교체','교체']].map(([v,l])=>`<label class="mt-chip"><input type="radio" name="dt${i}" data-k="dt${i}:${v}"><span>${l}</span></label>`).join('')}</div>`},
- fur:{n:'nFur',max:15,lab:'가구',row:i=>`<b>가구 ${i+1}</b><input data-k="fl${i}" placeholder="이름·위치 (예: 안방 붙박이장)"><span class="mt-sz"><input data-k="fw${i}" inputmode="numeric" placeholder="가로"><i>×</i><input data-k="fh${i}" inputmode="numeric" placeholder="높이"><i>×</i><input data-k="fd${i}" inputmode="numeric" placeholder="깊이"><em>mm</em></span>
+ fur:{n:'nFur',max:30,lab:'가구',row:i=>`<b>가구 ${i+1}</b><input data-k="fl${i}" placeholder="이름·위치 (예: 안방 붙박이장)"><span class="mt-sz"><input data-k="fw${i}" inputmode="numeric" placeholder="가로"><i>×</i><input data-k="fh${i}" inputmode="numeric" placeholder="높이"><i>×</i><input data-k="fd${i}" inputmode="numeric" placeholder="깊이"><em>mm</em></span>
   <div class="mt-chips">${[['유지','유지'],['철거','철거'],['새로','새로 짜기']].map(([v,l])=>`<label class="mt-chip"><input type="radio" name="ft${i}" data-k="ft${i}:${v}"><span>${l}</span></label>`).join('')}</div>`},
- win:{n:'nWin',max:15,lab:'창',row:i=>`<b>창 ${i+1}</b><input data-k="wl${i}" placeholder="위치 (예: 거실 앞)"><span class="mt-sz"><input data-k="ww${i}" inputmode="numeric" placeholder="가로"><i>×</i><input data-k="wh${i}" inputmode="numeric" placeholder="세로"><em>mm</em></span>
+ win:{n:'nWin',max:30,lab:'창',row:i=>`<b>창 ${i+1}</b><input data-k="wl${i}" placeholder="위치 (예: 거실 앞)"><span class="mt-sz"><input data-k="ww${i}" inputmode="numeric" placeholder="가로"><i>×</i><input data-k="wh${i}" inputmode="numeric" placeholder="세로"><em>mm</em></span>
   <div class="mt-chips">${[['유지','유지'],['교체','교체']].map(([v,l])=>`<label class="mt-chip"><input type="radio" name="wt${i}" data-k="wt${i}:${v}"><span>${l}</span></label>`).join('')}</div>`}};
 function nums(){const c=commercial;
  return `<section class="mt-card mt-nums-card"><h2>실측 숫자 <small>견적 수량에 그대로 쓰입니다 · 모르면 비워 두세요</small></h2>
@@ -259,8 +259,9 @@ function nums(){const c=commercial;
  <section class="mt-card mt-draw-card"><h2>실측 도면 <small>S펜으로 그리고 치수를 적으세요 · 종이에 그렸으면 사진으로</small></h2><div id="drawBox"></div></section>`}
 function repAll(){const el0=document.querySelector('[data-k="qPy"]');if(el0&&!el0.value&&cu.평수){el0.value=String(cu.평수).replace(/평$/,'');el0.dispatchEvent(new Event('input'))}
  Object.entries(REP).forEach(([id,r])=>{const box=$('rep-'+id),cnt=document.querySelector(`[data-k="${r.n}"]`);if(!box||!cnt)return;
-  const draw=()=>{const n=Math.min(r.max,Math.max(0,parseInt(cnt.value)||0));if(box.children.length===n)return;
-   box.innerHTML=n?Array.from({length:n},(_,i)=>`<div class="mt-r">${r.row(i)}</div>`).join(''):`<p class="mt-note">위 ${r.lab} 수를 넣으면 ${r.lab}마다 적는 칸이 생깁니다.</p>`;persist('check')};
+  const draw=()=>{const n=Math.min(r.max,Math.max(0,parseInt(cnt.value)||0));if(box.dataset.n===String(n))return;box.dataset.n=n;
+   box.innerHTML=(n?Array.from({length:n},(_,i)=>`<div class="mt-r">${r.row(i)}</div>`).join(''):'')+(n<r.max?`<button type="button" class="mt-tb mt-add no-print">＋ ${r.lab} 하나 더</button>`:'');persist('check');
+   const ad=box.querySelector('.mt-add');if(ad)ad.onclick=()=>{cnt.value=n+1;cnt.dispatchEvent(new Event('input'));const rs=box.querySelectorAll('.mt-r');const last=rs[rs.length-1];if(last){const f=last.querySelector('input');f&&f.focus()}}};
   if(!cnt.dataset.rep){cnt.dataset.rep=1;cnt.addEventListener('input',draw)}draw()})}
 
 /* 설문지·진단표 입력값을 이 기기에 임시 저장 */

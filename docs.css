@@ -142,3 +142,4 @@ textarea.line{border:1px solid #bdb5aa;min-height:52px;resize:vertical}
 .mt-dfoot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
 @media print{.mt-draw-card{break-before:page}.mt-cv{border-color:#bbb}}
 #rep-fur .mt-r{grid-template-columns:60px minmax(0,1fr) minmax(0,280px) auto}
+.mt-add{margin-top:8px}
