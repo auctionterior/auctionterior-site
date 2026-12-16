@@ -180,13 +180,38 @@ function check(){
  <div class="mt-top"><span class="mt-tag">현장에서 체크 · 고객 확인용</span><h1>현장 진단표</h1><p>${esc(cu.성함||'고객')} 님 · ${esc([cu['단지·현장명']||cu.지역,cu.평수&&String(cu.평수).replace(/평$/,'')+'평'].filter(Boolean).join(' · ')||'현장')} · ${ymd(today)}</p></div>
  <section class="mt-card"><h2>공간별 상태</h2>
   ${rows.map(([n,h],i)=>`<div class="mt-h"><div class="mt-hn"><b>${esc(n)}</b><small>${esc(h)}</small></div>${chips('r'+i,[['양호','양호'],['보수','보수'],['교체','교체']])}${inp('m'+i,'','메모')}</div>`).join('')}</section>
+ ${nums()}
  <section class="mt-card"><h2>챙길 것</h2>${chips('done',[['실측','📏 실측'],['사진','📷 사진'],['분전반','⚡ 분전반·계량기'],['규정','📋 관리 규정']],'checkbox')}
   ${inp('rule','','관리 규정: 공사 시간, 승강기 보양, 동의서')}</section>
  <section class="mt-card"><h2>종합</h2><div class="mt-two"><label class="mt-f"><span>꼭 해야 할 공사</span>${ta('must','','',2)}</label><label class="mt-f"><span>주의할 것</span>${ta('risk','','',2)}</label></div>
   <label class="mt-f"><span>예상 공사기간</span>${inp('days','','예: 약 5주')}</label></section>
  <p class="small">· 육안·간이 점검 결과입니다. 철거 후 숨은 하자가 나오면 고객님과 협의 후 진행합니다.</p>
  <div class="sign"><span>진단자: (주)옥션테리어하우징 박정훈</span><span>고객 확인: ____________ (서명)</span></div></div>`;
- persist('check')}
+ persist('check');repAll()}
+
+/* 진단표 숫자 칸 (견적 수량의 바탕) · 개수만큼 사이즈 줄이 생김 */
+const nIn=(k,lab,u,ph='')=>`<label class="mt-f mt-n"><span>${esc(lab)}</span><span class="mt-u"><input data-k="${k}" inputmode="decimal" placeholder="${esc(ph)}"><em>${esc(u)}</em></span></label>`;
+const REP={
+ bath:{n:'nBath',max:6,lab:'욕실',row:i=>`<b>욕실 ${i+1}</b><span class="mt-sz"><input data-k="bw${i}" inputmode="numeric" placeholder="가로"><i>×</i><input data-k="bd${i}" inputmode="numeric" placeholder="세로"><em>mm</em></span>
+  <div class="mt-chips">${[['바닥','방수 바닥만'],['벽일부','바닥+벽 1.2m'],['벽전체','바닥+벽 전체'],['없음','방수 안 함']].map(([v,l])=>`<label class="mt-chip"><input type="radio" name="bwp${i}" data-k="bwp${i}:${v}"><span>${l}</span></label>`).join('')}</div>
+  <span class="mt-sz"><input data-k="bwa${i}" inputmode="decimal" placeholder="방수 면적"><em>㎡</em></span>`},
+ door:{n:'nDoor',max:15,lab:'문',row:i=>`<b>문 ${i+1}</b><input data-k="dl${i}" placeholder="위치 (예: 안방)"><span class="mt-sz"><input data-k="dw${i}" inputmode="numeric" placeholder="폭"><i>×</i><input data-k="dh${i}" inputmode="numeric" placeholder="높이"><em>mm</em></span>
+  <div class="mt-chips">${[['유지','유지'],['필름','필름'],['교체','교체']].map(([v,l])=>`<label class="mt-chip"><input type="radio" name="dt${i}" data-k="dt${i}:${v}"><span>${l}</span></label>`).join('')}</div>`},
+ win:{n:'nWin',max:15,lab:'창',row:i=>`<b>창 ${i+1}</b><input data-k="wl${i}" placeholder="위치 (예: 거실 앞)"><span class="mt-sz"><input data-k="ww${i}" inputmode="numeric" placeholder="가로"><i>×</i><input data-k="wh${i}" inputmode="numeric" placeholder="세로"><em>mm</em></span>
+  <div class="mt-chips">${[['유지','유지'],['교체','교체']].map(([v,l])=>`<label class="mt-chip"><input type="radio" name="wt${i}" data-k="wt${i}:${v}"><span>${l}</span></label>`).join('')}</div>`}};
+function nums(){const c=commercial;
+ return `<section class="mt-card mt-nums-card"><h2>실측 숫자 <small>견적 수량에 그대로 쓰입니다 · 모르면 비워 두세요</small></h2>
+ <h3>면적 · 높이</h3><div class="mt-nums">${nIn('qPy',c?'면적':'공급 평수','평',cu.평수?String(cu.평수).replace(/평$/,''):'')}${nIn('qM2','전용면적','㎡','예: 59.64')}${c?'':nIn('qExt','발코니 확장 면적','㎡','없으면 0')}${nIn('qCh','천장 높이','mm','예: 2300')}</div>
+ <h3>개수</h3><div class="mt-nums">${c?nIn('nWc','화장실 수','개'):nIn('nRoom','방 수','개')+nIn('nBath','욕실 수','개')}${nIn('nDoor','문 개수','개')}${nIn('nWin','창 개수','개')}${nIn('nLight','조명 기본 개수','개','천장 등 기준')}${nIn('nSw','스위치·콘센트','개')}${c?'':nIn('nBal','발코니 구역 수','곳')}</div>
+ <h3>길이</h3><div class="mt-nums">${c?nIn('qFront','전면 폭','m'):nIn('qKit','주방 길이','m','예: 3.4')+nIn('qShoe','현관장 길이','m')}</div>
+ ${c?'':'<h3>욕실별 크기 · 방수</h3><div class="mt-rep" id="rep-bath"></div>'}
+ <h3>문별 사이즈</h3><div class="mt-rep" id="rep-door"></div>
+ <h3>창별 사이즈 <small>교체할 창은 꼭 적어 주세요</small></h3><div class="mt-rep" id="rep-win"></div></section>`}
+function repAll(){const el0=document.querySelector('[data-k="qPy"]');if(el0&&!el0.value&&cu.평수){el0.value=String(cu.평수).replace(/평$/,'');el0.dispatchEvent(new Event('input'))}
+ Object.entries(REP).forEach(([id,r])=>{const box=$('rep-'+id),cnt=document.querySelector(`[data-k="${r.n}"]`);if(!box||!cnt)return;
+  const draw=()=>{const n=Math.min(r.max,Math.max(0,parseInt(cnt.value)||0));if(box.children.length===n)return;
+   box.innerHTML=n?Array.from({length:n},(_,i)=>`<div class="mt-r">${r.row(i)}</div>`).join(''):`<p class="mt-note">위 ${r.lab} 수를 넣으면 ${r.lab}마다 적는 칸이 생깁니다.</p>`;persist('check')};
+  if(!cnt.dataset.rep){cnt.dataset.rep=1;cnt.addEventListener('input',draw)}draw()})}
 
 /* 설문지·진단표 입력값을 이 기기에 임시 저장 */
 function persist(t){let s={};try{s=JSON.parse(localStorage.getItem(key(t))||'{}')}catch{}

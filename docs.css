@@ -122,3 +122,15 @@ textarea.line{border:1px solid #bdb5aa;min-height:52px;resize:vertical}
 .mt-row{display:grid;grid-template-columns:1fr auto;gap:6px 8px;align-items:center;padding:8px 0}.mt-row>*{margin:0!important}.mt-row>input:last-child{grid-column:1/-1;font-size:13px;color:var(--mut)}
 @media screen and (max-width:600px){.mt-row{grid-template-columns:1fr}}
 @media print{.mt-row{padding:4px 0}.mt-card{padding:10px;margin-bottom:8px}}
+/* 현장 진단표 · 실측 숫자 칸 */
+.mt-card h2 small{font-size:11.5px;font-weight:400;color:var(--mut);margin-left:6px}.mt-card h3 small{font-weight:400}
+.mt-nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 10px}
+.mt-u,.mt-sz{display:flex;align-items:center;gap:4px}.mt-u input,.mt-sz input{width:100%;min-width:0;border:1px solid #e2dacf;border-radius:8px;padding:7px 8px;font:inherit;background:#fffdfa;margin:0;color:var(--ink);text-align:right}
+.mt-u em,.mt-sz em,.mt-sz i{font-style:normal;font-size:12px;color:var(--mut);flex:none}
+.mt-n{margin:0 0 6px}.mt-f .mt-u,.mt-f .mt-sz{display:flex;margin:0}
+.mt-r{display:grid;grid-template-columns:60px minmax(0,1fr) minmax(0,190px) auto;gap:6px 8px;align-items:center;border-top:1px solid #eee6dc;padding:7px 0}
+.mt-r>input{width:100%;border:1px solid #e2dacf;border-radius:8px;padding:7px 8px;font:inherit;background:#fffdfa;margin:0;color:var(--ink)}
+.mt-r .mt-chips{margin:0}.mt-r b{font-size:13.5px}
+#rep-bath .mt-r{grid-template-columns:60px minmax(0,220px) minmax(0,1fr) minmax(0,130px)}
+@media screen and (max-width:600px){.mt-nums{grid-template-columns:repeat(2,minmax(0,1fr))}.mt-r,#rep-bath .mt-r{grid-template-columns:52px minmax(0,1fr)}.mt-r>:not(b){grid-column:2}}
+@media print{.mt-nums{grid-template-columns:repeat(4,1fr)}.mt-r{padding:3px 0}.mt-u input,.mt-sz input,.mt-r>input{border:0;border-bottom:1px solid #ccc;border-radius:0;padding:2px 4px}}
