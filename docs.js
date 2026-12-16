@@ -191,10 +191,89 @@ function check(){
 /* 설문지·진단표 입력값을 이 기기에 임시 저장 */
 function persist(t){let s={};try{s=JSON.parse(localStorage.getItem(key(t))||'{}')}catch{}
  document.querySelectorAll('#doc [data-k]').forEach(el=>{const k=el.dataset.k;if(k in s){if(el.type==='checkbox'||el.type==='radio')el.checked=!!s[k];else el.value=s[k]}
-  if(el.dataset.bound)return;el.dataset.bound=1;const ev=el.type==='checkbox'||el.type==='radio'||el.tagName==='SELECT'?'change':'input';el.addEventListener(ev,()=>{document.querySelectorAll('#doc [data-k]').forEach(x=>{s[x.dataset.k]=x.type==='checkbox'||x.type==='radio'?x.checked:x.value});localStorage.setItem(key(t),JSON.stringify(s))})})}
+  if(el.dataset.bound)return;el.dataset.bound=1;const ev=el.type==='checkbox'||el.type==='radio'||el.tagName==='SELECT'?'change':'input';el.addEventListener(ev,()=>{try{s=Object.assign(JSON.parse(localStorage.getItem(key(t))||'{}'),{})}catch{};document.querySelectorAll('#doc [data-k]').forEach(x=>{s[x.dataset.k]=x.type==='checkbox'||x.type==='radio'?x.checked:x.value});localStorage.setItem(key(t),JSON.stringify(s))})})}
 
+/* ---------- 미팅 녹음 (고객 동의 후) · 판단표 앱 저장 ---------- */
+const REC={mr:null,chunks:[],t0:0,acc:0,timer:null,lock:null,mime:'',consent:false};
+const idb=()=>new Promise((ok,no)=>{const r=indexedDB.open('crm-rec',1);r.onupgradeneeded=()=>r.result.createObjectStore('c',{autoIncrement:true});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const idbDo=async(fn)=>{const db=await idb();return new Promise((ok,no)=>{const tx=db.transaction('c','readwrite'),st=tx.objectStore('c');const r=fn(st);tx.oncomplete=()=>ok(r&&r.result);tx.onerror=()=>no(tx.error)})};
+const recKey='crm-rec-meta';
+async function recBackup(blob){try{await idbDo(st=>st.add({id:cu.접수번호||'',blob}))}catch{}}
+async function recLeft(){try{const db=await idb();return await new Promise(ok=>{const out=[];const c=db.transaction('c').objectStore('c').openCursor();c.onsuccess=()=>{const x=c.result;if(x){out.push(x.value);x.continue()}else ok(out)};c.onerror=()=>ok([])})}catch{return []}}
+async function recClear(){try{await idbDo(st=>st.clear())}catch{};localStorage.removeItem(recKey)}
+const mmss=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(Math.floor(s%60)).padStart(2,'0');
+const recSec=()=>REC.acc+(REC.mr&&REC.mr.state==='recording'?(Date.now()-REC.t0)/1000:0);
+async function wake(){try{if('wakeLock' in navigator)REC.lock=await navigator.wakeLock.request('screen')}catch{}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&REC.mr&&REC.mr.state!=='inactive')wake()});
+function recBar(html){const b=$('recBar');if(b)b.innerHTML=html}
+function recIdle(msg=''){recBar(`<button class="mt-recbtn" id="recGo">● 미팅 시작 · 녹음</button><span class="mt-recmsg">${msg||'고객 동의를 받은 뒤 녹음합니다. 녹음 파일은 대표님 구글 드라이브에만 저장됩니다.'}</span>`);$('recGo').onclick=recAsk;recLeftCheck()}
+async function recLeftCheck(){const left=(await recLeft()).filter(x=>x.id===(cu.접수번호||''));const m=JSON.parse(localStorage.getItem(recKey)||'null');if(left.length&&m&&m.id===cu.접수번호){const box=document.createElement('div');box.className='mt-recwarn';box.innerHTML=`저장 안 된 지난 녹음이 있습니다 (약 ${Math.round((m.sec||0)/60)}분). <button id="recOld">지금 저장</button> <button id="recOldDl">기기에 받기</button>`;$('recBar').appendChild(box);
+ const blob=()=>new Blob(left.map(x=>x.blob),{type:m.mime||'audio/webm'});$('recOld').onclick=()=>recUpload(blob(),m.sec||0,m.mime);$('recOldDl').onclick=()=>recDownload(blob(),m.mime)}}
+function recAsk(){if(!cu.접수번호){recIdle('고객관리에서 고객을 고르고 들어와야 녹음할 수 있습니다.');return}
+ recBar(`<div class="mt-consent"><b>녹음 전에 고객께 이렇게 말씀해 주세요</b><p>"오늘 말씀을 정확히 반영하려고 상담 내용을 녹음해도 될까요? 견적 만들 때만 참고하고, 상담이 끝나고 1년 뒤 지웁니다. 원하지 않으시면 녹음 없이 진행하겠습니다."</p>
+ <label><input type="checkbox" id="recOk"> 고객이 녹음에 동의했습니다</label><div class="mt-recrow"><button class="mt-recbtn" id="recStart" disabled>● 녹음 시작</button><button class="mt-recsub" id="recNo">녹음 없이 진행</button></div></div>`);
+ $('recOk').onchange=e=>{$('recStart').disabled=!e.target.checked};$('recNo').onclick=()=>recIdle('녹음 없이 진행합니다.');$('recStart').onclick=recStart}
+async function recStart(){REC.consent=true;let s;
+ try{s=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}catch(e){recIdle('⚠️ 마이크를 쓸 수 없습니다. 주소창 왼쪽 자물쇠 → 마이크 허용 후 다시 눌러 주세요.');return}
+ REC.mime=['audio/mp4;codecs=mp4a.40.2','audio/mp4','audio/webm;codecs=opus','audio/ogg;codecs=opus'].find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m))||'';
+ await recClear();REC.chunks=[];REC.acc=0;
+ REC.mr=new MediaRecorder(s,REC.mime?{mimeType:REC.mime,audioBitsPerSecond:32000}:{});
+ REC.mr.ondataavailable=e=>{if(e.data&&e.data.size){REC.chunks.push(e.data);recBackup(e.data);localStorage.setItem(recKey,JSON.stringify({id:cu.접수번호,sec:recSec(),mime:REC.mime}))}};
+ REC.mr.start(10000);REC.t0=Date.now();wake();
+ const s2=stRead('meet');s2.recConsent=new Date().toISOString();stWrite('meet',s2);
+ recBar(`<div class="mt-recon"><span class="dot"></span><b id="recT">00:00</b><span class="mt-recmsg">녹음 중 · 이 화면을 켜 두세요</span><button class="mt-recsub" id="recPause">일시정지</button><button class="mt-recbtn" id="recEnd">■ 미팅 끝 · 저장</button></div>`);
+ REC.timer=setInterval(()=>{const t=$('recT');if(t)t.textContent=mmss(recSec())},1000);
+ $('recPause').onclick=()=>{if(REC.mr.state==='recording'){REC.mr.pause();REC.acc+=(Date.now()-REC.t0)/1000;$('recPause').textContent='계속';document.querySelector('.mt-recon').classList.add('paused')}else{REC.mr.resume();REC.t0=Date.now();$('recPause').textContent='일시정지';document.querySelector('.mt-recon').classList.remove('paused')}};
+ $('recEnd').onclick=recEnd}
+function recEnd(){const sec=recSec();clearInterval(REC.timer);REC.mr.onstop=()=>{REC.mr.stream.getTracks().forEach(t=>t.stop());try{REC.lock&&REC.lock.release()}catch{};const blob=new Blob(REC.chunks,{type:REC.mime||'audio/webm'});localStorage.setItem(recKey,JSON.stringify({id:cu.접수번호,sec,mime:REC.mime}));recUpload(blob,sec,REC.mime)};REC.mr.stop();meetSync(true)}
+function recDownload(blob,mime){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=(cu.접수번호||'meeting')+'_미팅녹음.'+(/mp4/.test(mime)?'m4a':'webm');a.click()}
+async function recUpload(blob,sec,mime){recBar(`<span class="mt-recmsg">⏳ 녹음 저장 중… (${Math.round(blob.size/1048576*10)/10}MB) 창을 닫지 마세요</span>`);
+ try{const tk=await (await fetch('/api/rec',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:cu.접수번호})})).json();if(!tk.ok)throw Error(tk.error||'로그인 필요');
+  const b64=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]||'');r.onerror=()=>no(r.error);r.readAsDataURL(blob)});
+  const r=await fetch(tk.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'recSave',ticket:tk.ticket,consent:REC.consent||true,mime:mime||blob.type,sec:Math.round(sec),b64}),redirect:'follow'});
+  const d=await r.json();if(!d.ok)throw Error(d.error||'저장 실패');
+  await recClear();const s2=stRead('meet');(s2.recs=s2.recs||[]).push({at:new Date().toISOString(),min:d.min,url:d.url});stWrite('meet',s2);meetSync(true);
+  sttBox();recIdle(`✅ 저장했습니다 (${d.min}분). <a href="${esc(d.url)}" target="_blank" rel="noopener">드라이브에서 듣기 ↗</a>`)}
+ catch(e){recBar(`<div class="mt-recwarn">⚠️ 저장하지 못했습니다: ${esc(e.message)}. 녹음은 이 기기에 남아 있습니다. <button id="recRetry">다시 저장</button> <button id="recDl">기기에 받기</button></div>`);$('recRetry').onclick=()=>recUpload(blob,sec,mime);$('recDl').onclick=()=>recDownload(blob,mime)}}
+window.addEventListener('beforeunload',e=>{if(REC.mr&&REC.mr.state!=='inactive'){e.preventDefault();e.returnValue=''}});
+// 판단표를 앱(구글 시트)에 저장: 고친 뒤 4초 지나면 자동
+let meetT=null;
+function meetSync(now){clearTimeout(meetT);if(!cu.접수번호||(!now&&curT()!=='meet'))return;const go=async()=>{const m=$('meetSaved');const st=stRead('meet');st._at=new Date().toISOString();stWrite('meet',st);try{const r=await fetch('/api/meet',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:cu.접수번호,data:st})});const d=await r.json();if(m)m.textContent=d.ok?'☁ 앱에 저장됨 '+new Date().toTimeString().slice(0,5):'⚠️ 앱 저장 실패 (이 기기에는 저장됨)'}catch{if(m)m.textContent='⚠️ 인터넷 연결 확인 (이 기기에는 저장됨)'}};if(now)go();else meetT=setTimeout(go,4000)}
+// 받아쓰기·요약 (필요할 때만 누름, 유료)
+const sttKey=()=>key('meet')+':stt';
+function hasRec(){const s=stRead('meet');return (s.recs&&s.recs.length)||/drive\.google\.com/.test(String(cu.미팅녹음||''))}
+function sumOf(){const s=stRead('meet');if(s.sum)return s.sum;try{return cu.미팅요약?JSON.parse(cu.미팅요약):null}catch{return null}}
+function sttCtx(){return ['성함','공간','평수','단지·현장명','제일걱정','중요한곳','안해도되는것','예산메모','희망시기'].filter(k=>cu[k]).map(k=>k+': '+cu[k]).join('\n')}
+function sttBox(){const box=$('sttBox');if(!box)return;const sum=sumOf(),job=JSON.parse(localStorage.getItem(sttKey())||'null');
+ if(job){box.innerHTML=`<div class="mt-recwarn">⏳ 받아쓰기 중입니다. 1시간 녹음은 보통 5~10분 걸립니다. 다른 화면에 다녀와도 됩니다. <span id="sttMsg"></span></div>`;sttPoll(job);return}
+ const btn=hasRec()?`<button class="mt-recsub" id="sttGo">📝 받아쓰기·요약${sum?' 다시':''}</button><span class="mt-recmsg">필요할 때만 누르세요. 녹음 1시간에 약 1,000원(처음 10시간 무료) + AI 요약 약 200원 (추정)</span>`:'';
+ box.innerHTML=(sum?sumCard(sum):'')+(btn?`<div class="mt-recrow" style="align-items:center">${btn}</div>`:'');
+ if($('sttGo'))$('sttGo').onclick=sttStart;if($('sumApply'))$('sumApply').onclick=()=>sumApply(sum)}
+async function sttStart(){$('sttGo').disabled=true;try{const r=await fetch('/api/stt',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:cu.접수번호,op:'start'})});const d=await r.json();if(!d.ok)throw Error(d.error);localStorage.setItem(sttKey(),JSON.stringify({job:d.job,file:d.file,at:Date.now()}));sttBox()}catch(e){$('sttBox').insertAdjacentHTML('beforeend',`<p class="mt-recwarn">⚠️ ${esc(e.message)}</p>`);$('sttGo').disabled=false}}
+let sttT=null;
+async function sttPoll(job){clearTimeout(sttT);if(curT()!=='meet')return;try{const r=await fetch('/api/stt',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:cu.접수번호,op:'poll',job:job.job,file:job.file,ctx:sttCtx()})});const d=await r.json();
+ if(!d.ok)throw Error(d.error);if(d.status==='failed'){localStorage.removeItem(sttKey());throw Error('받아쓰기 실패'+(d.error?': '+d.error:''))}
+ if(d.status==='completed'){localStorage.removeItem(sttKey());const s=stRead('meet');s.sum=d.summary;stWrite('meet',s);meetSync(true);sttBox();return}
+ const m=$('sttMsg');if(m)m.textContent='('+Math.round((Date.now()-job.at)/60000)+'분 지남)';sttT=setTimeout(()=>sttPoll(job),15000)}
+ catch(e){const b=$('sttBox');if(b)b.innerHTML=`<p class="mt-recwarn">⚠️ ${esc(e.message)} <button id="sttRe">다시 확인</button></p>`;if($('sttRe'))$('sttRe').onclick=()=>{if(localStorage.getItem(sttKey()))sttBox();else{localStorage.removeItem(sttKey());sttBox()}}}}
+function sumCard(o){const li=a=>(a||[]).filter(Boolean).map(x=>`<li>${esc(x)}</li>`).join('');const sec=(t,a)=>a&&a.length?`<h3>${t}</h3><ul>${li(a)}</ul>`:'';
+ const E={반영:'✅',수정:'🔄',제외:'✋',추가:'➕',미정:'·'};
+ return `<div class="mt-sum"><h3>🤖 미팅 요약 <small>${o.at?esc(new Date(o.at).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})):''}${o.txtUrl?` · <a href="${esc(o.txtUrl)}" target="_blank" rel="noopener">받아쓰기 전문 ↗</a>`:''}</small></h3><p>${esc(o.summary||'')}</p>
+ ${sec('정해진 것',o.decided)}${o.judgments&&o.judgments.length?`<h3>판단</h3><ul>${o.judgments.map(j=>`<li>${E[j.verdict]||''} <b>${esc(j.item)}</b> ${esc(j.verdict)}${j.reason?' · '+esc(j.reason):''}${j.alt?' → '+esc(j.alt):''}${j.customer&&j.customer!=='미정'?' <small>(고객: '+esc(j.customer==='다른안'?'다른 안':j.customer)+')</small>':''}</li>`).join('')}</ul>`:''}
+ ${sec('견적 쓸 때 참고',o.quoteNotes)}${sec('우리가 한 약속',o.promises)}${sec('고객이 할 일',o.customerTodo)}${sec('다시 확인할 것',o.openQuestions)}
+ <p class="mt-note">AI가 받아쓰기로 정리한 것입니다. 틀린 곳이 있을 수 있으니 전문과 함께 확인해 주세요.</p><button class="mt-recsub" id="sumApply">판단표 빈 칸에 넣기</button></div>`}
+function sumApply(o){const s=stRead('meet');const put=(k,v)=>{if(v&&!String(s[k]||'').trim())s[k]=v};
+ if(o.plan&&o.plan!=='?'&&!['A','B','C','?'].some(p=>s['plan:'+p]))s['plan:'+o.plan]=true;
+ put('bTarget',o.budgetTarget);put('bMax',o.budgetMax);if(o.budgetState&&!['확정','범위','미확정'].some(p=>s['bState:'+p]))s['bState:'+o.budgetState]=true;
+ put('sKey',o.keyDate);put('sStart',o.startDate);put('sMove',o.moveDate);put('whoMemo',o.decider);
+ put('nPromise',(o.promises||[]).join('\n'));put('nCustomer',(o.customerTodo||[]).join('\n'));
+ (o.judgments||[]).forEach(j=>{let i=[...Array(8).keys()].find(i=>String(s['jn'+i]||'').replace(/\s/g,'')===String(j.item).replace(/\s/g,''));if(i==null)i=[...Array(8).keys()].find(i=>!String(s['jn'+i]||'').trim());if(i==null)return;
+  s['jn'+i]=s['jn'+i]||j.item;if(j.verdict!=='미정'){['반영','수정','제외','추가'].forEach(v=>s['j'+i+':'+v]=v===j.verdict)}put('jr'+i,j.reason?'이유: '+j.reason:'');put('ja'+i,j.alt?'대안: '+j.alt:'');
+  if(j.customer!=='미정'){['동의','고민','다른안'].forEach(v=>s['jf'+i+':'+v]=v===j.customer)}});
+ stWrite('meet',s);meetSync(true);meet()}
 /* ---------- 미팅 판단표 (대표님만 보는 한 장 · 미팅 중 휴대폰으로 체크) · 4강 전문가 판단표 + 예산 경계 + 결정권자 ---------- */
 function meet(){
+ try{const sv=cu.미팅판단표?JSON.parse(cu.미팅판단표):null,lo=stRead('meet');if(sv&&(!Object.keys(lo).length||String(sv._at||'')>String(lo._at||''))){stWrite('meet',sv);localStorage.setItem(key('meet')+':init','1')}}catch{}
  const da={};String(cu.진단서답변||'').split('\n').forEach(l=>{const m=l.match(/^([^:]{1,30}):\s?(.*)$/);if(m)da[m[1].trim()]=m[2].trim()});
  const d=AI||{},g=d.budget||{},rep=stRead('report'),bud=stRead('budget');
  const worry=cu.제일걱정||da['가장 피하고 싶은 일']||'',money=da['예산']||(cu.예산메모||'').split('/')[0].trim(),when=da['희망 시기']||cu.희망시기||'';
@@ -212,7 +291,9 @@ function meet(){
  const fld=(k,lab,ph='',v='')=>`<label class="mt-f"><span>${esc(lab)}</span>${inp(k,v,ph)}</label>`;
  const plan=bud.p1||'',pl=i=>{const v=String(bud['p'+i]||'').trim();return v?' · '+v+'만 원':''};
  $('doc').innerHTML=`<div class="mt">
- <div class="mt-top"><span class="mt-tag">대표님만 보는 자료 · 고객에게 보내지 않음</span><h1>미팅 판단표</h1><p>${esc(cu.성함||'고객')} 님 · ${esc([cu['단지·현장명']||cu.지역,cu.평수&&String(cu.평수).replace(/평$/,'')+'평'].filter(Boolean).join(' · ')||'현장')}${cu.미팅일?' · 미팅 '+esc(cu.미팅일):''}</p></div>
+ <div class="mt-rec no-print" id="recBar"></div>
+ <div class="no-print" id="sttBox"></div>
+ <div class="mt-top"><span class="mt-tag">대표님만 보는 자료 · 고객에게 보내지 않음</span><h1>미팅 판단표</h1><span class="mt-saved no-print" id="meetSaved">${cu.접수번호?'고치면 앱에 자동 저장됩니다':'고객관리에서 고객을 고르고 들어오면 앱에 저장됩니다'}</span><p>${esc(cu.성함||'고객')} 님 · ${esc([cu['단지·현장명']||cu.지역,cu.평수&&String(cu.평수).replace(/평$/,'')+'평'].filter(Boolean).join(' · ')||'현장')}${cu.미팅일?' · 미팅 '+esc(cu.미팅일):''}</p></div>
  <section class="mt-card"><h2>고객 한눈에</h2><div class="mt-tiles">
   <div class="mt-tile hot"><span>제일 걱정</span><b>${esc(worry||'진단서에 없음')}</b></div>
   <div class="mt-tile"><span>진단서 예산</span><b>${esc(money||'아직 모름')}</b></div>
@@ -243,6 +324,7 @@ function meet(){
  <section class="mt-card"><h2>놓치지 말 것</h2><ul class="mt-check">${['예산은 원하는 것을 먼저 정리한 뒤에 묻기','요구마다 판단 · 이유 · 대안 남기기','"안 하셔도 됩니다"를 말할 곳 짚기','결정권자에게 같은 설명이 가는지 확인','끝나기 전에 오늘 정한 것을 소리 내어 요약','다음 연락 날짜를 정하고 나오기'].map((x,i)=>`<li><label><input type="checkbox" data-k="ck${i}"> <span>${esc(x)}</span></label></li>`).join('')}</ul></section>
  </div>`;
  persist('meet');
+ recIdle();sttBox();if(!$('doc').dataset.meetBound){$('doc').dataset.meetBound=1;$('doc').addEventListener('input',()=>meetSync());$('doc').addEventListener('change',()=>meetSync())}
  // 추천 판단은 처음 한 번만 미리 골라 둠 (대표님이 바꾸면 그대로)
  const ik=key('meet')+':init';if(!localStorage.getItem(ik)){rows.forEach((r,i)=>{if(r.j){const el=document.querySelector(`[data-k="j${i}:${r.j}"]`);if(el){el.checked=true;el.dispatchEvent(new Event('change'))}}});localStorage.setItem(ik,'1')}
 }

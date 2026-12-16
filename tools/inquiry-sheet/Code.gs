@@ -11,7 +11,7 @@ const COLS = ['접수번호','접수일시','등급','등급근거','유효문�
   '1차전화','사전진단서','2차전화','자료1','자료2','전날안내','첫연락일시','마지막연락일','미팅일','후속미팅일',
   '예산메모','중요한곳','제일걱정','안해도되는것','약속내용','약속기한',
   '견적발송일','견적금액(만원)','계약금액(만원)','보류·종료사유','다시가능조건','재접촉예정일','재접촉횟수','재접촉결과','연락기록','진단서답변','메모','후속알림','개인정보동의','접수페이지',
-  '이메일','연락가능시간','현장상태','소유형태','선호스타일','입주·완료일','현장방문가능','타업체상담','참고자료','AI분석초안'];
+  '이메일','연락가능시간','현장상태','소유형태','선호스타일','입주·완료일','현장방문가능','타업체상담','참고자료','AI분석초안','미팅판단표','미팅녹음','미팅요약'];
 const STATUS = ['미팅 전','미팅 예정','미팅 완료','견적발송','계약','보류','종료'];
 const LISTS = {
   '유효문의': ['판단대기','예','아니오'],
@@ -25,7 +25,7 @@ const LISTS = {
   '재접촉결과': ['','연락 안 됨','통화·관심 있음','통화·아직 보류','재상담 예약','계약','종료'],
 };
 const DATES = ['견적발송일','재접촉예정일','마지막연락일','미팅일','후속미팅일','약속기한'];
-const READONLY = ['접수번호','접수일시','등급근거','첫연락일시','연락기록','진단서답변','후속알림','개인정보동의','접수페이지','AI분석초안'];
+const READONLY = ['접수번호','접수일시','등급근거','첫연락일시','연락기록','진단서답변','후속알림','개인정보동의','접수페이지','AI분석초안','미팅판단표','미팅녹음','미팅요약'];
 const SITE_DEFAULT = 'https://auctionterior.co.kr';
 // 대표님 구글폼 '옥션테리어하우징 인테리어 상담 신청서' (편집 주소의 /d/ 뒤 값)
 const FORM_DEFAULT = '1x4L7idS2o_VdZfL53WeWBCUqEcvRZwaeWzFdpsCpIMQ';
@@ -101,6 +101,8 @@ function showSecret() {
 function doPost(e) {
   let d;
   try { d = JSON.parse(e.postData.contents); } catch (x) { return out({ ok: false, error: 'bad json' }); }
+  // 미팅 녹음은 태블릿 브라우저가 바로 보냄 (파일이 커서). 홈페이지가 만든 3시간짜리 서명표(ticket)로 확인
+  if (d && d.action === 'recSave') { try { return out(recSave(d)); } catch (x) { return out({ ok: false, error: String(x.message || x) }); } }
   if (!d || d.secret !== props().getProperty('SECRET')) return out({ ok: false, error: 'unauthorized' });
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
@@ -110,6 +112,10 @@ function doPost(e) {
     if (d.action === 'create') return out({ ok: true, id: saveInquiry(Object.assign({}, d.fields, { manual: true })) });
     if (d.action === 'diag') return out({ ok: true, id: saveDiag(d) });
     if (d.action === 'aiDraft') return out({ ok: true, id: saveAiDraft(d.id, d.draft) });
+    if (d.action === 'meetSave') return out({ ok: true, id: saveMeet(d.id, d.data) });
+    if (d.action === 'sttStart') return out(Object.assign({ ok: true }, sttStart(d.id, d.token, d.file)));
+    if (d.action === 'sttGet') return out(Object.assign({ ok: true }, sttGet(d.id, d.token, d.job, d.file)));
+    if (d.action === 'meetSum') return out({ ok: true, id: saveMeetSum(d.id, d.data) });
     if (d.action === 'shareSave') return out({ ok: true, token: shareSave(d) });
     if (d.action === 'shareGet') return out(shareGet(d.token));
     if (d.action === 'office') return out({ ok: true, data: officeData() });
@@ -237,6 +243,94 @@ function saveAiDraft(id, draft) {
   sh.getRange(i + 2, C['AI분석초안']).setValue(v);
   const log = sh.getRange(i + 2, C['연락기록']);
   log.setValue(stamp() + ' AI 사전분석 초안 생성' + (log.getValue() ? '\n' + log.getValue() : ''));
+  return String(id);
+}
+
+/** 미팅 판단표(JSON)와 미팅 녹음(드라이브 링크) */
+function rowOf(id, col) {
+  const sh = sheet();
+  if (sh.getRange(1, C[col]).getValue() !== col) sh.getRange(1, C[col]).setValue(col).setFontWeight('bold').setBackground('#2c2925').setFontColor('#f0e6d6');
+  const ids = sh.getRange(2, 1, Math.max(1, sh.getLastRow() - 1), 1).getValues().map(r => String(r[0]));
+  const i = ids.indexOf(String(id));
+  if (i < 0) throw Error('고객을 찾을 수 없습니다: ' + id);
+  return i + 2;
+}
+function saveMeet(id, data) {
+  const v = String(data || '');
+  if (v.length > 45000 || v.charAt(0) !== '{') throw Error('판단표 형식 오류');
+  sheet().getRange(rowOf(id, '미팅판단표'), C['미팅판단표']).setValue(v);
+  return String(id);
+}
+function recFolder() {
+  const p = props(), id = p.getProperty('REC_FOLDER');
+  if (id) { try { const f = DriveApp.getFolderById(id); if (!f.isTrashed()) return f; } catch (x) {} }
+  const f = DriveApp.createFolder('옥션테리어_고객상담녹음');
+  f.setDescription('고객 동의를 받은 미팅 녹음. 공유하지 마세요. 상담 종료 후 1년 뒤 지웁니다.');
+  p.setProperty('REC_FOLDER', f.getId());
+  return f;
+}
+function recSave(d) {
+  const t = d.ticket || {}, exp = Number(t.exp || 0), id = String(t.id || '');
+  if (!id || !exp || exp < Date.now()) return { ok: false, error: '저장 시간이 지났습니다. [다시 저장]을 눌러 주세요.' };
+  const want = Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(id + '.' + exp, props().getProperty('SECRET'))).replace(/=+$/, '');
+  if (want !== String(t.sig || '').replace(/=+$/, '')) return { ok: false, error: 'unauthorized' };
+  if (d.consent !== true) return { ok: false, error: '고객 동의 체크가 없습니다.' };
+  const b64 = String(d.b64 || '');
+  if (!b64 || b64.length > 48000000) return { ok: false, error: '녹음 파일이 비었거나 너무 큽니다.' };
+  const mime = /^audio\/(webm|mp4|ogg)/.test(String(d.mime)) ? String(d.mime).split(';')[0] : 'audio/webm';
+  const ext = mime === 'audio/mp4' ? 'm4a' : mime === 'audio/ogg' ? 'ogg' : 'webm';
+  const min = Math.max(1, Math.round(Number(d.sec || 0) / 60));
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const sh = sheet(), row = rowOf(id, '미팅녹음');
+    const who = String(sh.getRange(row, C['성함']).getValue() || '').replace(/[\\/:*?"<>|]/g, '').slice(0, 20);
+    const name = id + '_' + who + '_' + Utilities.formatDate(new Date(), TZ, 'yyyyMMdd_HHmm') + '_미팅녹음.' + ext;
+    const f = recFolder().createFile(Utilities.newBlob(Utilities.base64Decode(b64), mime, name));
+    f.setDescription('고객 동의 받음 · ' + min + '분 · 견적 참고용 · 상담 종료 후 1년 뒤 삭제');
+    const cell = sh.getRange(row, C['미팅녹음']);
+    cell.setValue(stamp() + ' · ' + min + '분 · ' + f.getUrl() + (cell.getValue() ? '\n' + cell.getValue() : ''));
+    const log = sh.getRange(row, C['연락기록']);
+    log.setValue(stamp() + ' 미팅 녹음 저장 (고객 동의, ' + min + '분)' + (log.getValue() ? '\n' + log.getValue() : ''));
+    return { ok: true, url: f.getUrl(), min: min };
+  } finally { lock.releaseLock(); }
+}
+
+/** 받아쓰기(리턴제로 STT): 홈페이지가 받아 온 토큰으로 드라이브의 녹음 파일을 올리고 결과를 가져옴 */
+const STT = 'https://openapi.vito.ai/v1/transcribe';
+function recFileId(id, file) {
+  const sh = sheet(), row = rowOf(id, '미팅녹음');
+  const ids = (String(sh.getRange(row, C['미팅녹음']).getValue()).match(/\/d\/([\w-]{20,})/g) || []).map(x => x.slice(3));
+  if (!ids.length) throw Error('이 고객의 미팅 녹음이 없습니다.');
+  return file && ids.indexOf(file) >= 0 ? file : ids[0];
+}
+function sttStart(id, token, file) {
+  const fid = recFileId(id, file), blob = DriveApp.getFileById(fid).getBlob();
+  const r = UrlFetchApp.fetch(STT, { method: 'post', headers: { Authorization: 'Bearer ' + token, accept: 'application/json' }, muteHttpExceptions: true,
+    payload: { file: blob, config: JSON.stringify({ use_diarization: true, diarization: { spk_count: 2 }, use_itn: true, use_disfluency_filter: true, use_paragraph_splitter: false }) } });
+  const j = JSON.parse(r.getContentText() || '{}');
+  if (r.getResponseCode() !== 200 || !j.id) throw Error('받아쓰기 요청 실패 ' + r.getResponseCode() + ' ' + (j.code || j.msg || r.getContentText().slice(0, 80)));
+  return { job: j.id, file: fid };
+}
+function sttGet(id, token, job, file) {
+  const r = UrlFetchApp.fetch(STT + '/' + encodeURIComponent(job), { headers: { Authorization: 'Bearer ' + token }, muteHttpExceptions: true });
+  const j = JSON.parse(r.getContentText() || '{}');
+  if (r.getResponseCode() !== 200) throw Error('받아쓰기 결과 확인 실패 ' + r.getResponseCode());
+  if (j.status !== 'completed') return { status: j.status || 'transcribing', error: j.error && j.error.message };
+  const mm = ms => { const s = Math.floor(ms / 1000); return ('0' + Math.floor(s / 60)).slice(-2) + ':' + ('0' + s % 60).slice(-2); };
+  const text = ((j.results || {}).utterances || []).map(u => '[' + mm(u.start_at || 0) + '] 화자' + ((u.spk || 0) + 1) + ': ' + u.msg).join('\n');
+  const fid = recFileId(id, file), src = DriveApp.getFileById(fid);
+  const txt = recFolder().createFile(src.getName().replace(/\.[^.]+$/, '') + '_받아쓰기.txt', text, 'text/plain');
+  txt.setDescription('미팅 녹음 받아쓰기 · 고객 정보 · 공유하지 마세요');
+  return { status: 'completed', text: text.slice(0, 200000), txtUrl: txt.getUrl() };
+}
+function saveMeetSum(id, data) {
+  const v = String(data || '');
+  if (v.length > 45000 || v.charAt(0) !== '{') throw Error('요약 형식 오류');
+  const sh = sheet(), row = rowOf(id, '미팅요약');
+  sh.getRange(row, C['미팅요약']).setValue(v);
+  const log = sh.getRange(row, C['연락기록']);
+  log.setValue(stamp() + ' 미팅 받아쓰기·AI 요약' + (log.getValue() ? '\n' + log.getValue() : ''));
   return String(id);
 }
 
