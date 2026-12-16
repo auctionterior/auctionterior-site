@@ -11,7 +11,7 @@ const COLS = ['접수번호','접수일시','등급','등급근거','유효문�
   '1차전화','사전진단서','2차전화','자료1','자료2','전날안내','첫연락일시','마지막연락일','미팅일','후속미팅일',
   '예산메모','중요한곳','제일걱정','안해도되는것','약속내용','약속기한',
   '견적발송일','견적금액(만원)','계약금액(만원)','보류·종료사유','다시가능조건','재접촉예정일','재접촉횟수','재접촉결과','연락기록','진단서답변','메모','후속알림','개인정보동의','접수페이지',
-  '이메일','연락가능시간','현장상태','소유형태','선호스타일','입주·완료일','현장방문가능','타업체상담','참고자료','AI분석초안','미팅판단표','미팅녹음','미팅요약'];
+  '이메일','연락가능시간','현장상태','소유형태','선호스타일','입주·완료일','현장방문가능','타업체상담','참고자료','AI분석초안','미팅판단표','미팅녹음','미팅요약','현장진단표','실측도면'];
 const STATUS = ['미팅 전','미팅 예정','미팅 완료','견적발송','계약','보류','종료'];
 const LISTS = {
   '유효문의': ['판단대기','예','아니오'],
@@ -25,7 +25,7 @@ const LISTS = {
   '재접촉결과': ['','연락 안 됨','통화·관심 있음','통화·아직 보류','재상담 예약','계약','종료'],
 };
 const DATES = ['견적발송일','재접촉예정일','마지막연락일','미팅일','후속미팅일','약속기한'];
-const READONLY = ['접수번호','접수일시','등급근거','첫연락일시','연락기록','진단서답변','후속알림','개인정보동의','접수페이지','AI분석초안','미팅판단표','미팅녹음','미팅요약'];
+const READONLY = ['접수번호','접수일시','등급근거','첫연락일시','연락기록','진단서답변','후속알림','개인정보동의','접수페이지','AI분석초안','미팅판단표','미팅녹음','미팅요약','현장진단표','실측도면'];
 const SITE_DEFAULT = 'https://auctionterior.co.kr';
 // 대표님 구글폼 '옥션테리어하우징 인테리어 상담 신청서' (편집 주소의 /d/ 뒤 값)
 const FORM_DEFAULT = '1x4L7idS2o_VdZfL53WeWBCUqEcvRZwaeWzFdpsCpIMQ';
@@ -102,6 +102,7 @@ function doPost(e) {
   let d;
   try { d = JSON.parse(e.postData.contents); } catch (x) { return out({ ok: false, error: 'bad json' }); }
   // 미팅 녹음은 태블릿 브라우저가 바로 보냄 (파일이 커서). 홈페이지가 만든 3시간짜리 서명표(ticket)로 확인
+  if (d && d.action === 'drawSave') { try { return out(drawSave(d)); } catch (x) { return out({ ok: false, error: String(x && x.message || x) }); } }
   if (d && d.action === 'recSave') { try { return out(recSave(d)); } catch (x) { return out({ ok: false, error: String(x.message || x) }); } }
   if (!d || d.secret !== props().getProperty('SECRET')) return out({ ok: false, error: 'unauthorized' });
   const lock = LockService.getScriptLock();
@@ -112,7 +113,7 @@ function doPost(e) {
     if (d.action === 'create') return out({ ok: true, id: saveInquiry(Object.assign({}, d.fields, { manual: true })) });
     if (d.action === 'diag') return out({ ok: true, id: saveDiag(d) });
     if (d.action === 'aiDraft') return out({ ok: true, id: saveAiDraft(d.id, d.draft) });
-    if (d.action === 'meetSave') return out({ ok: true, id: saveMeet(d.id, d.data) });
+    if (d.action === 'meetSave') return out({ ok: true, id: saveMeet(d.id, d.data, d.col) });
     if (d.action === 'sttStart') return out(Object.assign({ ok: true }, sttStart(d.id, d.token, d.file)));
     if (d.action === 'sttGet') return out(Object.assign({ ok: true }, sttGet(d.id, d.token, d.job, d.file)));
     if (d.action === 'meetSum') return out({ ok: true, id: saveMeetSum(d.id, d.data) });
@@ -255,10 +256,10 @@ function rowOf(id, col) {
   if (i < 0) throw Error('고객을 찾을 수 없습니다: ' + id);
   return i + 2;
 }
-function saveMeet(id, data) {
-  const v = String(data || '');
-  if (v.length > 45000 || v.charAt(0) !== '{') throw Error('판단표 형식 오류');
-  sheet().getRange(rowOf(id, '미팅판단표'), C['미팅판단표']).setValue(v);
+function saveMeet(id, data, col) {
+  const v = String(data || ''), c = col === '현장진단표' ? '현장진단표' : '미팅판단표';
+  if (v.length > 45000 || v.charAt(0) !== '{') throw Error('표 형식 오류');
+  sheet().getRange(rowOf(id, c), C[c]).setValue(v);
   return String(id);
 }
 function recFolder() {
@@ -293,6 +294,40 @@ function recSave(d) {
     const log = sh.getRange(row, C['연락기록']);
     log.setValue(stamp() + ' 미팅 녹음 저장 (고객 동의, ' + min + '분)' + (log.getValue() ? '\n' + log.getValue() : ''));
     return { ok: true, url: f.getUrl(), min: min };
+  } finally { lock.releaseLock(); }
+}
+
+/** 현장 실측 도면(태블릿에서 손으로 그린 그림)을 드라이브 '옥션테리어_현장실측도면' 폴더에 저장 */
+function ticketOk(t) {
+  t = t || {}; const exp = Number(t.exp || 0), id = String(t.id || '');
+  if (!id || !exp || exp < Date.now()) return '';
+  const want = Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(id + '.' + exp, props().getProperty('SECRET'))).replace(/=+$/, '');
+  return want === String(t.sig || '').replace(/=+$/, '') ? id : '';
+}
+function drawFolder() {
+  const p = props(), id = p.getProperty('DRAW_FOLDER');
+  if (id) { try { const f = DriveApp.getFolderById(id); if (!f.isTrashed()) return f; } catch (x) {} }
+  const f = DriveApp.createFolder('옥션테리어_현장실측도면');
+  f.setDescription('현장 진단 때 태블릿으로 그린 실측 도면. 견적 참고용. 공유하지 마세요.');
+  p.setProperty('DRAW_FOLDER', f.getId());
+  return f;
+}
+function drawSave(d) {
+  const id = ticketOk(d.ticket);
+  if (!id) return { ok: false, error: '저장 시간이 지났거나 로그인이 필요합니다. 다시 눌러 주세요.' };
+  const b64 = String(d.b64 || '');
+  if (!b64 || b64.length > 15000000) return { ok: false, error: '도면 그림이 비었거나 너무 큽니다.' };
+  const mime = d.mime === 'image/jpeg' ? 'image/jpeg' : 'image/png', page = Math.max(1, Math.min(9, Number(d.page || 1)));
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const sh = sheet(), row = rowOf(id, '실측도면');
+    const who = String(sh.getRange(row, C['성함']).getValue() || '').replace(/[\\/:*?"<>|]/g, '').slice(0, 20);
+    const name = id + '_' + who + '_' + Utilities.formatDate(new Date(), TZ, 'yyyyMMdd_HHmm') + '_실측도면' + page + (mime === 'image/jpeg' ? '.jpg' : '.png');
+    const f = drawFolder().createFile(Utilities.newBlob(Utilities.base64Decode(b64), mime, name));
+    const cell = sh.getRange(row, C['실측도면']);
+    cell.setValue(stamp() + ' · 도면 ' + page + ' · ' + f.getUrl() + (cell.getValue() ? '\n' + cell.getValue() : ''));
+    return { ok: true, url: f.getUrl() };
   } finally { lock.releaseLock(); }
 }
 

@@ -134,3 +134,11 @@ textarea.line{border:1px solid #bdb5aa;min-height:52px;resize:vertical}
 #rep-bath .mt-r{grid-template-columns:60px minmax(0,220px) minmax(0,1fr) minmax(0,130px)}
 @media screen and (max-width:600px){.mt-nums{grid-template-columns:repeat(2,minmax(0,1fr))}.mt-r,#rep-bath .mt-r{grid-template-columns:52px minmax(0,1fr)}.mt-r>:not(b){grid-column:2}}
 @media print{.mt-nums{grid-template-columns:repeat(4,1fr)}.mt-r{padding:3px 0}.mt-u input,.mt-sz input,.mt-r>input{border:0;border-bottom:1px solid #ccc;border-radius:0;padding:2px 4px}}
+/* 실측 도면 */
+.mt-dtabs,.mt-dbar{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+.mt-tb{border:1px solid #d8cfc3;background:#fff;border-radius:18px;padding:8px 13px;font:inherit;font-size:13.5px;cursor:pointer;color:var(--ink)}
+.mt-tb.on{background:var(--ink);border-color:var(--ink);color:#f7f3ee;font-weight:600}
+.mt-cv{display:block;width:100%;height:auto;aspect-ratio:1600/1130;border:1px solid #d8cfc3;border-radius:10px;background:#fff;touch-action:none}
+.mt-dfoot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+@media print{.mt-draw-card{break-before:page}.mt-cv{border-color:#bbb}}
+#rep-fur .mt-r{grid-template-columns:60px minmax(0,1fr) minmax(0,280px) auto}

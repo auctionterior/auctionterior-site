@@ -173,11 +173,12 @@ async function budget(){const nm=cu['단지·현장명']||[cu.지역,cu.평수&&
 
 /* ---------- 현장 진단표 ---------- */
 function check(){
+ try{const sv=cu.현장진단표?JSON.parse(cu.현장진단표):null,lo=stRead('check');if(sv&&(!Object.keys(lo).length||String(sv._at||'')>String(lo._at||'')))stWrite('check',sv)}catch{}
  const rows=commercial?[['전기','인입 용량·분전반'],['설비·배수','급수·배수 위치'],['공조·환기','급배기·덕트'],['소방','감지기·스프링클러'],['바닥','레벨·균열'],['벽·천장','구조벽·천장고'],['원상복구','임대인 요구 범위'],['반입 동선','승강기·주차·작업 시간']]
  :[['창호','샷시·결로·외풍'],['바닥','들뜸·레벨·기존 마감'],['벽·천장','균열·구조벽·누수 흔적'],['욕실','방수·타일 들뜸·누수 이력'],['주방','배관·가스·환기'],['배관','수압·배수 속도'],['전기','분전반·콘센트·접지'],['결로·곰팡이','발코니·외벽·붙박이장 뒤']];
  const chips=(k,list,type='radio')=>`<div class="mt-chips">${list.map(([v,l])=>`<label class="mt-chip"><input type="${type}" name="${k}" data-k="${k}:${esc(v)}"><span>${l}</span></label>`).join('')}</div>`;
  $('doc').innerHTML=`<div class="mt">
- <div class="mt-top"><span class="mt-tag">현장에서 체크 · 고객 확인용</span><h1>현장 진단표</h1><p>${esc(cu.성함||'고객')} 님 · ${esc([cu['단지·현장명']||cu.지역,cu.평수&&String(cu.평수).replace(/평$/,'')+'평'].filter(Boolean).join(' · ')||'현장')} · ${ymd(today)}</p></div>
+ <div class="mt-top"><span class="mt-tag">현장에서 체크 · 고객 확인용</span><h1>현장 진단표</h1><span class="mt-saved no-print" id="chkSaved">${cu.접수번호?'적으면 앱에 자동 저장됩니다':'고객관리에서 고객을 고르고 들어오면 앱에 저장됩니다'}</span><p>${esc(cu.성함||'고객')} 님 · ${esc([cu['단지·현장명']||cu.지역,cu.평수&&String(cu.평수).replace(/평$/,'')+'평'].filter(Boolean).join(' · ')||'현장')} · ${ymd(today)}</p></div>
  <section class="mt-card"><h2>공간별 상태</h2>
   ${rows.map(([n,h],i)=>`<div class="mt-h"><div class="mt-hn"><b>${esc(n)}</b><small>${esc(h)}</small></div>${chips('r'+i,[['양호','양호'],['보수','보수'],['교체','교체']])}${inp('m'+i,'','메모')}</div>`).join('')}</section>
  ${nums()}
@@ -187,7 +188,52 @@ function check(){
   <label class="mt-f"><span>예상 공사기간</span>${inp('days','','예: 약 5주')}</label></section>
  <p class="small">· 육안·간이 점검 결과입니다. 철거 후 숨은 하자가 나오면 고객님과 협의 후 진행합니다.</p>
  <div class="sign"><span>진단자: (주)옥션테리어하우징 박정훈</span><span>고객 확인: ____________ (서명)</span></div></div>`;
- persist('check');repAll()}
+ persist('check');repAll();drawInit();
+ if(!$('doc').dataset.chkBound){$('doc').dataset.chkBound=1;['input','change'].forEach(e=>$('doc').addEventListener(e,()=>{if(curT()==='check')docSync('check')}))}}
+// 진단표를 앱(구글 시트 '현장진단표' 칸)에 저장: 고친 뒤 4초 지나면 자동
+let chkT=null;
+function docSync(t,now){clearTimeout(chkT);if(!cu.접수번호)return;const go=async()=>{const m=$('chkSaved');const st=stRead(t);st._at=new Date().toISOString();stWrite(t,st);const send={};Object.keys(st).forEach(k=>{if(!/^draw/.test(k))send[k]=st[k]});
+ try{const d=await (await fetch('/api/meet',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:cu.접수번호,doc:t,data:send})})).json();if(m)m.textContent=d.ok?'☁ 앱에 저장됨 '+new Date().toTimeString().slice(0,5):'⚠️ 앱 저장 실패 (이 기기에는 저장됨)'}catch{if(m)m.textContent='⚠️ 인터넷 연결 확인 (이 기기에는 저장됨)'}};if(now)go();else chkT=setTimeout(go,4000)}
+
+/* ---------- 실측 도면: S펜으로 그리기 · 사진 위에 그리기 · 드라이브 저장 ---------- */
+const DW={page:0,pages:null,tool:'pen',color:'#2b2723',size:3,pen:false,cur:null};
+const dKey=()=>key('check')+':draw';
+function dLoad(){if(DW.pages)return;try{DW.pages=JSON.parse(localStorage.getItem(dKey())||'null')}catch{}if(!DW.pages||!DW.pages.length)DW.pages=[{s:[],bg:''}]}
+function dSave(){try{localStorage.setItem(dKey(),JSON.stringify(DW.pages))}catch(e){const m=$('drawMsg');if(m)m.textContent='⚠️ 기기 저장 공간이 부족합니다. [드라이브에 저장]을 눌러 주세요.'}}
+function drawInit(){const box=$('drawBox');if(!box)return;DW.pages=null;dLoad();
+ const tb=(id,l,on)=>`<button type="button" class="mt-tb${on?' on':''}" data-dt="${id}">${l}</button>`;
+ box.innerHTML=`<div class="mt-dtabs no-print">${DW.pages.map((_,i)=>`<button type="button" class="mt-tb${i===DW.page?' on':''}" data-dp="${i}">도면 ${i+1}</button>`).join('')}${DW.pages.length<6?'<button type="button" class="mt-tb" data-dt="add">＋ 도면 추가</button>':''}</div>
+ <div class="mt-dbar no-print">${tb('pen','✏️ 펜',DW.tool==='pen'&&DW.color==='#2b2723')}${tb('red','🔴 빨강',DW.tool==='pen'&&DW.color==='#b3261e')}${tb('thick',DW.size>3?'굵게 ✓':'굵게',false)}${tb('erase','⌫ 지우개',DW.tool==='erase')}${tb('undo','↶ 되돌리기')}${tb('clear','전체 지우기')}<label class="mt-tb">📷 사진 위에 그리기<input type="file" accept="image/*" capture="environment" id="drawPhoto" hidden></label></div>
+ <canvas id="drawCv" width="1600" height="1130" class="mt-cv"></canvas>
+ <div class="mt-dfoot no-print"><button type="button" class="mt-recbtn" id="drawUp" style="background:#2b2723">☁ 도면 드라이브에 저장</button><span class="mt-recmsg" id="drawMsg">${esc(dLinks())}</span></div>`;
+ const cv=$('drawCv');dPaint();
+ box.querySelectorAll('[data-dp]').forEach(b=>b.onclick=()=>{DW.page=+b.dataset.dp;drawInit()});
+ box.querySelectorAll('[data-dt]').forEach(b=>b.onclick=()=>{const t=b.dataset.dt,pg=DW.pages[DW.page];
+  if(t==='pen'){DW.tool='pen';DW.color='#2b2723'}else if(t==='red'){DW.tool='pen';DW.color='#b3261e'}else if(t==='thick')DW.size=DW.size>3?3:7;else if(t==='erase')DW.tool='erase';
+  else if(t==='undo'){pg.s.pop();dSave()}else if(t==='clear'){if(!pg.s.length&&!pg.bg)return;if(!confirmClear(b))return;pg.s=[];pg.bg='';dSave()}else if(t==='add'){DW.pages.push({s:[],bg:''});DW.page=DW.pages.length-1;dSave()}
+  drawInit()});
+ $('drawPhoto').onchange=e=>{const f=e.target.files[0];if(!f)return;const img=new Image();img.onload=()=>{const c=document.createElement('canvas'),r=Math.min(1,1600/img.width,1130/img.height);c.width=Math.round(img.width*r);c.height=Math.round(img.height*r);c.getContext('2d').drawImage(img,0,0,c.width,c.height);DW.pages[DW.page].bg=c.toDataURL('image/jpeg',.72);dSave();drawInit()};img.src=URL.createObjectURL(f)};
+ const pt=e=>{const r=cv.getBoundingClientRect();return [Math.round((e.clientX-r.left)*1600/r.width),Math.round((e.clientY-r.top)*1130/r.height)]};
+ cv.onpointerdown=e=>{if(e.pointerType==='pen')DW.pen=true;if(DW.pen&&e.pointerType==='touch')return;cv.setPointerCapture(e.pointerId);DW.cur={c:DW.tool==='erase'?'':DW.color,w:DW.tool==='erase'?28:DW.size,p:[pt(e)]};DW.pages[DW.page].s.push(DW.cur)};
+ cv.onpointermove=e=>{if(!DW.cur)return;(e.getCoalescedEvents?e.getCoalescedEvents():[e]).forEach(x=>DW.cur.p.push(pt(x)));dPaint()};
+ cv.onpointerup=cv.onpointercancel=()=>{if(!DW.cur)return;DW.cur=null;dSave();dPaint();docSync('check')};
+ $('drawUp').onclick=dUpload}
+function confirmClear(b){if(b.dataset.sure){return true}b.dataset.sure=1;b.textContent='한 번 더 누르면 지워집니다';setTimeout(()=>{delete b.dataset.sure;b.textContent='전체 지우기'},3000);return false}
+function dLinks(){const v=String(cu.실측도면||'');const n=(v.match(/drive\.google\.com/g)||[]).length;return n?`드라이브에 저장된 도면 ${n}장이 있습니다.`:'다 그리면 [드라이브에 저장]을 눌러 주세요. 그리기 전까지 이 기기에 자동 저장됩니다.'}
+function dPaint(){const cv=$('drawCv');if(!cv)return;const g=cv.getContext('2d'),pg=DW.pages[DW.page];
+ // 선은 따로 그린 뒤 얹음: 지우개가 바탕(모눈·사진)을 지우지 않도록
+ const top=document.createElement('canvas');top.width=1600;top.height=1130;const t=top.getContext('2d');t.lineCap=t.lineJoin='round';
+ pg.s.forEach(st=>{t.globalCompositeOperation=st.c?'source-over':'destination-out';t.strokeStyle=st.c||'#000';t.lineWidth=st.w;t.beginPath();st.p.forEach(([x,y],i)=>i?t.lineTo(x,y):t.moveTo(x,y));if(st.p.length===1)t.lineTo(st.p[0][0]+.1,st.p[0][1]);t.stroke()});
+ const fin=()=>g.drawImage(top,0,0);g.fillStyle='#fff';g.fillRect(0,0,1600,1130);
+ if(pg.bg){if(DW.img&&DW.img.src===pg.bg&&DW.img.complete){g.drawImage(DW.img,0,0);fin()}else{const im=new Image();DW.img=im;im.onload=()=>{g.fillStyle='#fff';g.fillRect(0,0,1600,1130);g.drawImage(im,0,0);fin()};im.src=pg.bg}}
+ else{g.strokeStyle='#eee6dc';g.lineWidth=1;g.beginPath();for(let x=0;x<=1600;x+=50){g.moveTo(x,0);g.lineTo(x,1130)}for(let y=0;y<=1130;y+=50){g.moveTo(0,y);g.lineTo(1600,y)}g.stroke();fin()}}
+async function dUpload(){const m=$('drawMsg'),b=$('drawUp');if(!cu.접수번호){m.textContent='고객관리에서 고객을 고르고 들어와야 저장됩니다.';return}b.disabled=true;
+ try{const tk=await (await fetch('/api/rec',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:cu.접수번호})})).json();if(!tk.ok)throw Error(tk.error||'로그인 필요');
+  const urls=[];for(let i=0;i<DW.pages.length;i++){const pg=DW.pages[i];if(!pg.s.length&&!pg.bg)continue;m.textContent=`⏳ 도면 ${i+1} 저장 중…`;
+   const keep=DW.page;DW.page=i;dPaint();await new Promise(r=>setTimeout(r,pg.bg?400:50));const b64=$('drawCv').toDataURL(pg.bg?'image/jpeg':'image/png',.85).split(',')[1];DW.page=keep;
+   const d=await (await fetch(tk.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'drawSave',ticket:tk.ticket,page:i+1,mime:pg.bg?'image/jpeg':'image/png',b64}),redirect:'follow'})).json();if(!d.ok)throw Error(d.error||'저장 실패');urls.push(d.url)}
+  dPaint();m.innerHTML=urls.length?`✅ 도면 ${urls.length}장 저장했습니다. `+urls.map((u,i)=>`<a href="${esc(u)}" target="_blank" rel="noopener">도면 ${i+1} ↗</a>`).join(' '):'그린 도면이 없습니다.'}
+ catch(e){m.textContent='⚠️ 저장하지 못했습니다: '+e.message+' (도면은 이 기기에 남아 있습니다)'}b.disabled=false}
 
 /* 진단표 숫자 칸 (견적 수량의 바탕) · 개수만큼 사이즈 줄이 생김 */
 const nIn=(k,lab,u,ph='')=>`<label class="mt-f mt-n"><span>${esc(lab)}</span><span class="mt-u"><input data-k="${k}" inputmode="decimal" placeholder="${esc(ph)}"><em>${esc(u)}</em></span></label>`;
@@ -197,16 +243,20 @@ const REP={
   <span class="mt-sz"><input data-k="bwa${i}" inputmode="decimal" placeholder="방수 면적"><em>㎡</em></span>`},
  door:{n:'nDoor',max:15,lab:'문',row:i=>`<b>문 ${i+1}</b><input data-k="dl${i}" placeholder="위치 (예: 안방)"><span class="mt-sz"><input data-k="dw${i}" inputmode="numeric" placeholder="폭"><i>×</i><input data-k="dh${i}" inputmode="numeric" placeholder="높이"><em>mm</em></span>
   <div class="mt-chips">${[['유지','유지'],['필름','필름'],['교체','교체']].map(([v,l])=>`<label class="mt-chip"><input type="radio" name="dt${i}" data-k="dt${i}:${v}"><span>${l}</span></label>`).join('')}</div>`},
+ fur:{n:'nFur',max:15,lab:'가구',row:i=>`<b>가구 ${i+1}</b><input data-k="fl${i}" placeholder="이름·위치 (예: 안방 붙박이장)"><span class="mt-sz"><input data-k="fw${i}" inputmode="numeric" placeholder="가로"><i>×</i><input data-k="fh${i}" inputmode="numeric" placeholder="높이"><i>×</i><input data-k="fd${i}" inputmode="numeric" placeholder="깊이"><em>mm</em></span>
+  <div class="mt-chips">${[['유지','유지'],['철거','철거'],['새로','새로 짜기']].map(([v,l])=>`<label class="mt-chip"><input type="radio" name="ft${i}" data-k="ft${i}:${v}"><span>${l}</span></label>`).join('')}</div>`},
  win:{n:'nWin',max:15,lab:'창',row:i=>`<b>창 ${i+1}</b><input data-k="wl${i}" placeholder="위치 (예: 거실 앞)"><span class="mt-sz"><input data-k="ww${i}" inputmode="numeric" placeholder="가로"><i>×</i><input data-k="wh${i}" inputmode="numeric" placeholder="세로"><em>mm</em></span>
   <div class="mt-chips">${[['유지','유지'],['교체','교체']].map(([v,l])=>`<label class="mt-chip"><input type="radio" name="wt${i}" data-k="wt${i}:${v}"><span>${l}</span></label>`).join('')}</div>`}};
 function nums(){const c=commercial;
  return `<section class="mt-card mt-nums-card"><h2>실측 숫자 <small>견적 수량에 그대로 쓰입니다 · 모르면 비워 두세요</small></h2>
  <h3>면적 · 높이</h3><div class="mt-nums">${nIn('qPy',c?'면적':'공급 평수','평',cu.평수?String(cu.평수).replace(/평$/,''):'')}${nIn('qM2','전용면적','㎡','예: 59.64')}${c?'':nIn('qExt','발코니 확장 면적','㎡','없으면 0')}${nIn('qCh','천장 높이','mm','예: 2300')}</div>
- <h3>개수</h3><div class="mt-nums">${c?nIn('nWc','화장실 수','개'):nIn('nRoom','방 수','개')+nIn('nBath','욕실 수','개')}${nIn('nDoor','문 개수','개')}${nIn('nWin','창 개수','개')}${nIn('nLight','조명 기본 개수','개','천장 등 기준')}${nIn('nSw','스위치·콘센트','개')}${c?'':nIn('nBal','발코니 구역 수','곳')}</div>
+ <h3>개수</h3><div class="mt-nums">${c?nIn('nWc','화장실 수','개'):nIn('nRoom','방 수','개')+nIn('nBath','욕실 수','개')}${nIn('nDoor','문 개수','개')}${nIn('nWin','창 개수','개')}${nIn('nFur','가구 개수','개','붙박이·주방·신발장')}${nIn('nLight','조명 기본 개수','개','천장 등 기준')}${nIn('nSw','스위치·콘센트','개')}${c?'':nIn('nBal','발코니 구역 수','곳')}</div>
  <h3>길이</h3><div class="mt-nums">${c?nIn('qFront','전면 폭','m'):nIn('qKit','주방 길이','m','예: 3.4')+nIn('qShoe','현관장 길이','m')}</div>
  ${c?'':'<h3>욕실별 크기 · 방수</h3><div class="mt-rep" id="rep-bath"></div>'}
  <h3>문별 사이즈</h3><div class="mt-rep" id="rep-door"></div>
- <h3>창별 사이즈 <small>교체할 창은 꼭 적어 주세요</small></h3><div class="mt-rep" id="rep-win"></div></section>`}
+ <h3>창별 사이즈 <small>교체할 창은 꼭 적어 주세요</small></h3><div class="mt-rep" id="rep-win"></div>
+ <h3>가구별 사이즈 <small>붙박이장·주방 상하부장·신발장·드레스룸</small></h3><div class="mt-rep" id="rep-fur"></div></section>
+ <section class="mt-card mt-draw-card"><h2>실측 도면 <small>S펜으로 그리고 치수를 적으세요 · 종이에 그렸으면 사진으로</small></h2><div id="drawBox"></div></section>`}
 function repAll(){const el0=document.querySelector('[data-k="qPy"]');if(el0&&!el0.value&&cu.평수){el0.value=String(cu.평수).replace(/평$/,'');el0.dispatchEvent(new Event('input'))}
  Object.entries(REP).forEach(([id,r])=>{const box=$('rep-'+id),cnt=document.querySelector(`[data-k="${r.n}"]`);if(!box||!cnt)return;
   const draw=()=>{const n=Math.min(r.max,Math.max(0,parseInt(cnt.value)||0));if(box.children.length===n)return;
