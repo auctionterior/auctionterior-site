@@ -71,7 +71,7 @@ const AIT={report:1,budget:1};const tabNow=()=>location.hash.slice(1)||'report';
 // 초안 → 자료① 칸
 function aiApplyReport(d){const st={},b=d.basics||{};const num=(a,i)=>['①','②','③'][i]+' '+a;
  if(d.kind==='shop'){Object.assign(st,{area:b.size,front:b.front,prev:b.prev,wc:b.wc,loc:d.location,open:d.openDate})}
- else{Object.assign(st,{year:/^\d{4}$/.test(b.year)?b.year:'',hh:b.households,fl:b.floors,heat:b.heating,py:b.size,pro:d.pros,con:d.cons});if(!/^\d{4}$/.test(b.year))st.yearAsk=ASK}
+ else{Object.assign(st,{year:/^\d{4}$/.test(b.year)?b.year:'',hh:b.households,fl:b.floors,heat:b.heating,elev:b.elevator||'',py:b.size,pro:d.pros,con:d.cons});if(!/^\d{4}$/.test(b.year))st.yearAsk=ASK}
  st.keep=d.keep;(d.checks||[]).forEach((x,i)=>{st['c'+i+'n']=x.item;st['c'+i+'v']='→ '+(d.kind==='shop'?'':'예상 영향: ')+x.impact});
  (d.skips||[]).forEach((x,i)=>{st['s'+i+'n']=x.item;st['s'+i+'v']='→ 이유: '+x.reason});
  (d.agenda||[]).forEach((x,i)=>{st['ag'+(i+1)]=num(x,i)});
@@ -116,7 +116,7 @@ async function report(){const nm=cu['단지·현장명']||[cu.지역,cu.평수&&
  if(!commercial){
  $('doc').innerHTML=`<div class="head"><h1 style="letter-spacing:.05em">${esc(nm)} 사전분석</h1>${BRAND}</div>
  <p class="small">${esc(cu.성함?cu.성함+' 님':'')} 미팅 전에 보내드리는 자료입니다. 보내주신 사전진단서와 상담 내용을 바탕으로 정리했고, 실측 후 달라질 수 있습니다.</p>
- <h2>1. 기본 정보</h2><table><tr><th>준공</th><td><input data-k="year" id="yr" placeholder="예: 2004" inputmode="numeric">년 <input data-k="yearAsk" class="ask0" style="width:90px" placeholder=""> <span id="age"></span></td><th>세대수</th><td>${inp('hh','','')}</td></tr><tr><th>층수</th><td>${inp('fl','')}</td><th>난방</th><td>${inp('heat','','예: 개별 가스')}</td></tr><tr><th>평형</th><td colspan="3">${inp('py',cu.평수?cu.평수+'평':'','예: 34평 / 전용 84㎡')}</td></tr></table>
+ <h2>1. 기본 정보</h2><table><tr><th>준공</th><td><input data-k="year" id="yr" placeholder="예: 2004" inputmode="numeric">년 <input data-k="yearAsk" class="ask0" style="width:90px" placeholder=""> <span id="age"></span></td><th>세대수</th><td>${inp('hh','','')}</td></tr><tr><th>층수</th><td>${inp('fl','')}</td><th>난방</th><td>${inp('heat','','예: 개별 가스')}</td></tr><tr><th>엘리베이터</th><td>${inp('elev','','예: 있음 · 14대')}</td><th>평형</th><td>${inp('py',cu.평수?cu.평수+'평':'','예: 34평 / 전용 84㎡')}</td></tr></table>
  <h2>2. 이 집의 특징</h2><table><tr><th style="width:90px">좋은 점</th><td>${ta('pro','','예: 맞통풍 구조, 주방이 넓은 편')}</td></tr><tr><th>제약</th><td>${ta('con','','예: 내력벽이 많아 구조 변경이 어려움')}</td></tr></table>
  <h2>3. 살리면 좋은 부분</h2><table><tr><td>${ta('keep','','① \n② \n→ 이유: ',3)}</td></tr></table>
  <h2>4. 공사 전에 꼭 확인할 부분 ★</h2><table id="chk"></table>
