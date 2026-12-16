@@ -173,76 +173,221 @@ async function budget(){const nm=cu['단지·현장명']||[cu.지역,cu.평수&&
 
 /* ---------- 현장 진단표 ---------- */
 function check(){
- const rows=commercial?[['전기','인입 용량(kW) · 분전반 상태'],['설비','급수·배수 위치, 바닥 배수 구배'],['공조·환기','급배기 위치, 덕트 경로'],['소방','감지기·스프링클러·유도등 위치'],['바닥','레벨·균열·기존 마감'],['벽·천장','구조벽 여부, 천장고, 기존 텍스'],['창호·출입구','파사드, 셔터, 유리'],['화장실','위치·공용 여부'],['간판','설치 위치·건물 규정'],['원상복구','임대인 요구 범위'],['반입 동선','엘리베이터·주차·작업 시간']]
- :[['창호','샷시 상태, 결로, 단열'],['바닥','들뜸·레벨, 기존 마감 종류'],['벽체','균열, 구조벽(철거 불가) 확인'],['천장','처짐·누수 흔적, 천장고'],['욕실 방수','누수, 타일 들뜸, 아랫집 민원 이력'],['급수·배수 배관','수압, 배관 노후, 배수 속도'],['전기','분전반 용량, 콘센트 위치, 접지'],['결로·곰팡이','발코니·외벽·붙박이장 뒤'],['주방','배관·가스 위치, 환기'],['문·문틀','뒤틀림, 교체 여부'],['발코니','확장 여부, 확장 가능 여부'],['환기','욕실 환풍기, 주방 후드 배기']];
- $('doc').innerHTML=`
- <div class="head"><h1>현장 진단표</h1>${BRAND}</div>
- <table><tr><th>고객명</th><td>${inp('name',cu.성함)}</td><th>진단일</th><td>${inp('date',ymd(today))}</td></tr><tr><th>주소</th><td colspan="3">${inp('addr',cu.지역)}</td></tr><tr><th>공간 · 평수</th><td>${inp('space',[cu.공간,cu.평수&&cu.평수+'평'].filter(Boolean).join(' · '))}</td><th>준공 연도 · 구조</th><td>${inp('year','','예: 2004년 · 벽식')}</td></tr><tr><th>참석자</th><td>${inp('who','박정훈')}</td><th>고객 동석</th><td>${inp('with','')}</td></tr></table>
- <h2>항목별 상태</h2>
- <table class="chk"><thead><tr><th>항목</th><th>양호</th><th>보수</th><th>교체</th><th>확인 내용 · 메모</th></tr></thead><tbody>
- ${rows.map(([n,h],i)=>`<tr class="keep"><td><b>${esc(n)}</b><div class="small">${esc(h)}</div></td>${['양호','보수','교체'].map(v=>`<td><input type="radio" name="r${i}" data-k="r${i}:${v}"></td>`).join('')}<td><textarea data-k="m${i}"></textarea></td></tr>`).join('')}
- </tbody></table>
- <h2>실측 · 확인 사항</h2><table><tr><th>실측 완료</th><td>${opts('meas',['도면 확보','전체 실측','천장고','창호 사이즈','주방·욕실 상세'])}</td></tr><tr><th>사진 촬영</th><td>${opts('photo',['전체 공간','문제 부위','분전반','배관·계량기','공용부(승강기·복도)'])}</td></tr><tr><th>관리 규정</th><td><textarea data-k="rule" placeholder="공사 가능 시간, 동의서·보증금, 승강기 보양, 소음 규정"></textarea></td></tr></table>
- <h2>종합 의견</h2><table><tr><th style="width:110px">꼭 해야 할 공사</th><td><textarea data-k="must"></textarea></td></tr><tr><th>추천 공사</th><td><textarea data-k="rec"></textarea></td></tr><tr><th>주의·위험 요소</th><td><textarea data-k="risk"></textarea></td></tr><tr><th>예상 공사기간</th><td>${inp('days','','예: 약 5주')}</td></tr></table>
- <p class="small">· 본 진단표는 육안 및 간이 점검 결과이며, 철거 후 숨은 하자가 발견되면 고객님과 협의 후 진행합니다.</p>
- <div class="sign"><span>진단자: (주)옥션테리어하우징 박정훈</span><span>고객 확인: ____________ (서명)</span></div>`;
- persist('check')}
+ try{const sv=cu.현장진단표?JSON.parse(cu.현장진단표):null,lo=stRead('check');if(sv&&(!Object.keys(lo).length||String(sv._at||'')>String(lo._at||'')))stWrite('check',sv)}catch{}
+ const rows=commercial?[['전기','인입 용량·분전반'],['설비·배수','급수·배수 위치'],['공조·환기','급배기·덕트'],['소방','감지기·스프링클러'],['바닥','레벨·균열'],['벽·천장','구조벽·천장고'],['원상복구','임대인 요구 범위'],['반입 동선','승강기·주차·작업 시간']]
+ :[['창호','샷시·결로·외풍'],['바닥','들뜸·레벨·기존 마감'],['벽·천장','균열·구조벽·누수 흔적'],['욕실','방수·타일 들뜸·누수 이력'],['주방','배관·가스·환기'],['배관','수압·배수 속도'],['전기','분전반·콘센트·접지'],['결로·곰팡이','발코니·외벽·붙박이장 뒤']];
+ const chips=(k,list,type='radio')=>`<div class="mt-chips">${list.map(([v,l])=>`<label class="mt-chip"><input type="${type}" name="${k}" data-k="${k}:${esc(v)}"><span>${l}</span></label>`).join('')}</div>`;
+ $('doc').innerHTML=`<div class="mt">
+ <div class="mt-top"><span class="mt-tag">현장에서 체크 · 고객 확인용</span><h1>현장 진단표</h1><span class="mt-saved no-print" id="chkSaved">${cu.접수번호?'적으면 앱에 자동 저장됩니다':'고객관리에서 고객을 고르고 들어오면 앱에 저장됩니다'}</span><p>${esc(cu.성함||'고객')} 님 · ${esc([cu['단지·현장명']||cu.지역,cu.평수&&String(cu.평수).replace(/평$/,'')+'평'].filter(Boolean).join(' · ')||'현장')} · ${ymd(today)}</p></div>
+ <section class="mt-card"><h2>공간별 상태</h2>
+  ${rows.map(([n,h],i)=>`<div class="mt-h"><div class="mt-hn"><b>${esc(n)}</b><small>${esc(h)}</small></div>${chips('r'+i,[['양호','양호'],['보수','보수'],['교체','교체']])}${inp('m'+i,'','메모')}</div>`).join('')}</section>
+ ${nums()}
+ <section class="mt-card"><h2>챙길 것</h2>${chips('done',[['실측','📏 실측'],['사진','📷 사진'],['분전반','⚡ 분전반·계량기'],['규정','📋 관리 규정']],'checkbox')}
+  ${inp('rule','','관리 규정: 공사 시간, 승강기 보양, 동의서')}</section>
+ <section class="mt-card"><h2>종합</h2><div class="mt-two"><label class="mt-f"><span>꼭 해야 할 공사</span>${ta('must','','',2)}</label><label class="mt-f"><span>주의할 것</span>${ta('risk','','',2)}</label></div>
+  <label class="mt-f"><span>예상 공사기간</span>${inp('days','','예: 약 5주')}</label></section>
+ <p class="small">· 육안·간이 점검 결과입니다. 철거 후 숨은 하자가 나오면 고객님과 협의 후 진행합니다.</p>
+ <div class="sign"><span>진단자: (주)옥션테리어하우징 박정훈</span><span>고객 확인: ____________ (서명)</span></div></div>`;
+ persist('check');repAll();drawInit();
+ if(!$('doc').dataset.chkBound){$('doc').dataset.chkBound=1;['input','change'].forEach(e=>$('doc').addEventListener(e,()=>{if(curT()==='check')docSync('check')}))}}
+// 진단표를 앱(구글 시트 '현장진단표' 칸)에 저장: 고친 뒤 4초 지나면 자동
+let chkT=null;
+function docSync(t,now){clearTimeout(chkT);if(!cu.접수번호)return;const go=async()=>{const m=$('chkSaved');const st=stRead(t);st._at=new Date().toISOString();stWrite(t,st);const send={};Object.keys(st).forEach(k=>{if(!/^draw/.test(k))send[k]=st[k]});
+ try{const d=await (await fetch('/api/meet',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:cu.접수번호,doc:t,data:send})})).json();if(m)m.textContent=d.ok?'☁ 앱에 저장됨 '+new Date().toTimeString().slice(0,5):'⚠️ 앱 저장 실패 (이 기기에는 저장됨)'}catch{if(m)m.textContent='⚠️ 인터넷 연결 확인 (이 기기에는 저장됨)'}};if(now)go();else chkT=setTimeout(go,4000)}
+
+/* ---------- 실측 도면: S펜으로 그리기 · 사진 위에 그리기 · 드라이브 저장 ---------- */
+const DW={page:0,pages:null,tool:'pen',color:'#2b2723',size:3,pen:false,cur:null};
+const dKey=()=>key('check')+':draw';
+function dLoad(){if(DW.pages)return;try{DW.pages=JSON.parse(localStorage.getItem(dKey())||'null')}catch{}if(!DW.pages||!DW.pages.length)DW.pages=[{s:[],bg:''}]}
+function dSave(){try{localStorage.setItem(dKey(),JSON.stringify(DW.pages))}catch(e){const m=$('drawMsg');if(m)m.textContent='⚠️ 기기 저장 공간이 부족합니다. [드라이브에 저장]을 눌러 주세요.'}}
+function drawInit(){const box=$('drawBox');if(!box)return;DW.pages=null;dLoad();
+ const tb=(id,l,on)=>`<button type="button" class="mt-tb${on?' on':''}" data-dt="${id}">${l}</button>`;
+ box.innerHTML=`<div class="mt-dtabs no-print">${DW.pages.map((_,i)=>`<button type="button" class="mt-tb${i===DW.page?' on':''}" data-dp="${i}">도면 ${i+1}</button>`).join('')}${DW.pages.length<6?'<button type="button" class="mt-tb" data-dt="add">＋ 도면 추가</button>':''}</div>
+ <div class="mt-dbar no-print">${tb('pen','✏️ 펜',DW.tool==='pen'&&DW.color==='#2b2723')}${tb('red','🔴 빨강',DW.tool==='pen'&&DW.color==='#b3261e')}${tb('thick',DW.size>3?'굵게 ✓':'굵게',false)}${tb('erase','⌫ 지우개',DW.tool==='erase')}${tb('undo','↶ 되돌리기')}${tb('clear','전체 지우기')}<label class="mt-tb">📷 사진 위에 그리기<input type="file" accept="image/*" capture="environment" id="drawPhoto" hidden></label></div>
+ <canvas id="drawCv" width="1600" height="1130" class="mt-cv"></canvas>
+ <div class="mt-dfoot no-print"><button type="button" class="mt-recbtn" id="drawUp" style="background:#2b2723">☁ 도면 드라이브에 저장</button><span class="mt-recmsg" id="drawMsg">${esc(dLinks())}</span></div>`;
+ const cv=$('drawCv');dPaint();
+ box.querySelectorAll('[data-dp]').forEach(b=>b.onclick=()=>{DW.page=+b.dataset.dp;drawInit()});
+ box.querySelectorAll('[data-dt]').forEach(b=>b.onclick=()=>{const t=b.dataset.dt,pg=DW.pages[DW.page];
+  if(t==='pen'){DW.tool='pen';DW.color='#2b2723'}else if(t==='red'){DW.tool='pen';DW.color='#b3261e'}else if(t==='thick')DW.size=DW.size>3?3:7;else if(t==='erase')DW.tool='erase';
+  else if(t==='undo'){pg.s.pop();dSave()}else if(t==='clear'){if(!pg.s.length&&!pg.bg)return;if(!confirmClear(b))return;pg.s=[];pg.bg='';dSave()}else if(t==='add'){DW.pages.push({s:[],bg:''});DW.page=DW.pages.length-1;dSave()}
+  drawInit()});
+ $('drawPhoto').onchange=e=>{const f=e.target.files[0];if(!f)return;const img=new Image();img.onload=()=>{const c=document.createElement('canvas'),r=Math.min(1,1600/img.width,1130/img.height);c.width=Math.round(img.width*r);c.height=Math.round(img.height*r);c.getContext('2d').drawImage(img,0,0,c.width,c.height);DW.pages[DW.page].bg=c.toDataURL('image/jpeg',.72);dSave();drawInit()};img.src=URL.createObjectURL(f)};
+ const pt=e=>{const r=cv.getBoundingClientRect();return [Math.round((e.clientX-r.left)*1600/r.width),Math.round((e.clientY-r.top)*1130/r.height)]};
+ cv.onpointerdown=e=>{if(e.pointerType==='pen')DW.pen=true;if(DW.pen&&e.pointerType==='touch')return;cv.setPointerCapture(e.pointerId);DW.cur={c:DW.tool==='erase'?'':DW.color,w:DW.tool==='erase'?28:DW.size,p:[pt(e)]};DW.pages[DW.page].s.push(DW.cur)};
+ cv.onpointermove=e=>{if(!DW.cur)return;(e.getCoalescedEvents?e.getCoalescedEvents():[e]).forEach(x=>DW.cur.p.push(pt(x)));dPaint()};
+ cv.onpointerup=cv.onpointercancel=()=>{if(!DW.cur)return;DW.cur=null;dSave();dPaint();docSync('check')};
+ $('drawUp').onclick=dUpload}
+function confirmClear(b){if(b.dataset.sure){return true}b.dataset.sure=1;b.textContent='한 번 더 누르면 지워집니다';setTimeout(()=>{delete b.dataset.sure;b.textContent='전체 지우기'},3000);return false}
+function dLinks(){const v=String(cu.실측도면||'');const n=(v.match(/drive\.google\.com/g)||[]).length;return n?`드라이브에 저장된 도면 ${n}장이 있습니다.`:'다 그리면 [드라이브에 저장]을 눌러 주세요. 그리기 전까지 이 기기에 자동 저장됩니다.'}
+function dPaint(){const cv=$('drawCv');if(!cv)return;const g=cv.getContext('2d'),pg=DW.pages[DW.page];
+ // 선은 따로 그린 뒤 얹음: 지우개가 바탕(모눈·사진)을 지우지 않도록
+ const top=document.createElement('canvas');top.width=1600;top.height=1130;const t=top.getContext('2d');t.lineCap=t.lineJoin='round';
+ pg.s.forEach(st=>{t.globalCompositeOperation=st.c?'source-over':'destination-out';t.strokeStyle=st.c||'#000';t.lineWidth=st.w;t.beginPath();st.p.forEach(([x,y],i)=>i?t.lineTo(x,y):t.moveTo(x,y));if(st.p.length===1)t.lineTo(st.p[0][0]+.1,st.p[0][1]);t.stroke()});
+ const fin=()=>g.drawImage(top,0,0);g.fillStyle='#fff';g.fillRect(0,0,1600,1130);
+ if(pg.bg){if(DW.img&&DW.img.src===pg.bg&&DW.img.complete){g.drawImage(DW.img,0,0);fin()}else{const im=new Image();DW.img=im;im.onload=()=>{g.fillStyle='#fff';g.fillRect(0,0,1600,1130);g.drawImage(im,0,0);fin()};im.src=pg.bg}}
+ else{g.strokeStyle='#eee6dc';g.lineWidth=1;g.beginPath();for(let x=0;x<=1600;x+=50){g.moveTo(x,0);g.lineTo(x,1130)}for(let y=0;y<=1130;y+=50){g.moveTo(0,y);g.lineTo(1600,y)}g.stroke();fin()}}
+async function dUpload(){const m=$('drawMsg'),b=$('drawUp');if(!cu.접수번호){m.textContent='고객관리에서 고객을 고르고 들어와야 저장됩니다.';return}b.disabled=true;
+ try{const tk=await (await fetch('/api/rec',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:cu.접수번호})})).json();if(!tk.ok)throw Error(tk.error||'로그인 필요');
+  const urls=[];for(let i=0;i<DW.pages.length;i++){const pg=DW.pages[i];if(!pg.s.length&&!pg.bg)continue;m.textContent=`⏳ 도면 ${i+1} 저장 중…`;
+   const keep=DW.page;DW.page=i;dPaint();await new Promise(r=>setTimeout(r,pg.bg?400:50));const b64=$('drawCv').toDataURL(pg.bg?'image/jpeg':'image/png',.85).split(',')[1];DW.page=keep;
+   const d=await (await fetch(tk.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'drawSave',ticket:tk.ticket,page:i+1,mime:pg.bg?'image/jpeg':'image/png',b64}),redirect:'follow'})).json();if(!d.ok)throw Error(d.error||'저장 실패');urls.push(d.url)}
+  dPaint();m.innerHTML=urls.length?`✅ 도면 ${urls.length}장 저장했습니다. `+urls.map((u,i)=>`<a href="${esc(u)}" target="_blank" rel="noopener">도면 ${i+1} ↗</a>`).join(' '):'그린 도면이 없습니다.'}
+ catch(e){m.textContent='⚠️ 저장하지 못했습니다: '+e.message+' (도면은 이 기기에 남아 있습니다)'}b.disabled=false}
+
+/* 진단표 숫자 칸 (견적 수량의 바탕) · 개수만큼 사이즈 줄이 생김 */
+const nIn=(k,lab,u,ph='')=>`<label class="mt-f mt-n"><span>${esc(lab)}</span><span class="mt-u"><input data-k="${k}" inputmode="decimal" placeholder="${esc(ph)}"><em>${esc(u)}</em></span></label>`;
+const REP={
+ bath:{n:'nBath',max:8,ks:['bw','bd','bwp','bwa'],lab:'욕실',row:i=>`<b>욕실 ${i+1}</b><span class="mt-sz"><input data-k="bw${i}" inputmode="numeric" placeholder="가로"><i>×</i><input data-k="bd${i}" inputmode="numeric" placeholder="세로"><em>mm</em></span>
+  <div class="mt-chips">${[['바닥','방수 바닥만'],['벽일부','바닥+벽 1.2m'],['벽전체','바닥+벽 전체'],['없음','방수 안 함']].map(([v,l])=>`<label class="mt-chip"><input type="radio" name="bwp${i}" data-k="bwp${i}:${v}"><span>${l}</span></label>`).join('')}</div>
+  <span class="mt-sz"><input data-k="bwa${i}" inputmode="decimal" placeholder="방수 면적"><em>㎡</em></span>`},
+ door:{n:'nDoor',max:30,ks:['dl','dw','dh','dt'],lab:'문',row:i=>`<b>문 ${i+1}</b><input data-k="dl${i}" placeholder="위치 (예: 안방)"><span class="mt-sz"><input data-k="dw${i}" inputmode="numeric" placeholder="폭"><i>×</i><input data-k="dh${i}" inputmode="numeric" placeholder="높이"><em>mm</em></span>
+  <div class="mt-chips">${[['유지','유지'],['필름','필름'],['교체','교체']].map(([v,l])=>`<label class="mt-chip"><input type="radio" name="dt${i}" data-k="dt${i}:${v}"><span>${l}</span></label>`).join('')}</div>`},
+ fur:{n:'nFur',max:30,ks:['fl','fw','fh','fd','ft'],lab:'가구',row:i=>`<b>가구 ${i+1}</b><input data-k="fl${i}" placeholder="이름·위치 (예: 안방 붙박이장)"><span class="mt-sz"><input data-k="fw${i}" inputmode="numeric" placeholder="가로"><i>×</i><input data-k="fh${i}" inputmode="numeric" placeholder="높이"><i>×</i><input data-k="fd${i}" inputmode="numeric" placeholder="깊이"><em>mm</em></span>
+  <div class="mt-chips">${[['유지','유지'],['철거','철거'],['새로','새로 짜기']].map(([v,l])=>`<label class="mt-chip"><input type="radio" name="ft${i}" data-k="ft${i}:${v}"><span>${l}</span></label>`).join('')}</div>`},
+ win:{n:'nWin',max:30,ks:['wl','ww','wh','wt'],lab:'창',row:i=>`<b>창 ${i+1}</b><input data-k="wl${i}" placeholder="위치 (예: 거실 앞)"><span class="mt-sz"><input data-k="ww${i}" inputmode="numeric" placeholder="가로"><i>×</i><input data-k="wh${i}" inputmode="numeric" placeholder="세로"><em>mm</em></span>
+  <div class="mt-chips">${[['유지','유지'],['교체','교체']].map(([v,l])=>`<label class="mt-chip"><input type="radio" name="wt${i}" data-k="wt${i}:${v}"><span>${l}</span></label>`).join('')}</div>`}};
+function nums(){const c=commercial;
+ return `<section class="mt-card mt-nums-card"><h2>실측 숫자 <small>견적 수량에 그대로 쓰입니다 · 모르면 비워 두세요</small></h2>
+ <h3>면적 · 높이</h3><div class="mt-nums">${nIn('qPy',c?'면적':'공급 평수','평',cu.평수?String(cu.평수).replace(/평$/,''):'')}${nIn('qM2','전용면적','㎡','예: 59.64')}${c?'':nIn('qExt','발코니 확장 면적','㎡','없으면 0')}${nIn('qCh','천장 높이','mm','예: 2300')}</div>
+ <h3>개수</h3><div class="mt-nums">${c?nIn('nWc','화장실 수','개'):nIn('nRoom','방 수','개')+nIn('nBath','욕실 수','개')}${nIn('nDoor','문 개수','개')}${nIn('nWin','창 개수','개')}${nIn('nFur','가구 개수','개','붙박이·주방·신발장')}${nIn('nLight','조명 기본 개수','개','천장 등 기준')}${nIn('nSw','스위치·콘센트','개')}${c?'':nIn('nBal','발코니 구역 수','곳')}</div>
+ <h3>길이</h3><div class="mt-nums">${c?nIn('qFront','전면 폭','m'):nIn('qKit','주방 길이','m','예: 3.4')+nIn('qShoe','현관장 길이','m')}</div>
+ ${c?'':'<h3>욕실별 크기 · 방수</h3><div class="mt-rep" id="rep-bath"></div>'}
+ <h3>문별 사이즈</h3><div class="mt-rep" id="rep-door"></div>
+ <h3>창별 사이즈 <small>교체할 창은 꼭 적어 주세요</small></h3><div class="mt-rep" id="rep-win"></div>
+ <h3>가구별 사이즈 <small>붙박이장·주방 상하부장·신발장·드레스룸</small></h3><div class="mt-rep" id="rep-fur"></div></section>
+ <section class="mt-card mt-draw-card"><h2>실측 도면 <small>S펜으로 그리고 치수를 적으세요 · 종이에 그렸으면 사진으로</small></h2><div id="drawBox"></div></section>`}
+function repAll(){const el0=document.querySelector('[data-k="qPy"]');if(el0&&!el0.value&&cu.평수){el0.value=String(cu.평수).replace(/평$/,'');el0.dispatchEvent(new Event('input'))}
+ Object.entries(REP).forEach(([id,r])=>{const box=$('rep-'+id),cnt=document.querySelector(`[data-k="${r.n}"]`);if(!box||!cnt)return;
+  const draw=()=>{const n=Math.min(r.max,Math.max(0,parseInt(cnt.value)||0));if(box.dataset.n===String(n))return;box.dataset.n=n;
+   box.innerHTML=(n?Array.from({length:n},(_,i)=>`<div class="mt-r">${r.row(i)}<button type="button" class="mt-del no-print" data-del="${i}" title="이 줄 지우기" aria-label="${r.lab} ${i+1} 지우기">✕</button></div>`).join(''):'')+(n<r.max?`<button type="button" class="mt-tb mt-add no-print">＋ ${r.lab} 하나 더</button>`:'');persist('check');
+   box.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const i=+b.dataset.del,st=stRead('check'),re=new RegExp('^('+r.ks.join('|')+')(\\d+)(:.*)?$'),nx={};
+    Object.keys(st).forEach(k=>{const m=k.match(re);if(!m){nx[k]=st[k];return}const j=+m[2];if(j<i)nx[k]=st[k];else if(j>i)nx[m[1]+(j-1)+(m[3]||'')]=st[k]});
+    nx[r.n]=String(n-1);stWrite('check',nx);cnt.value=n-1;box.dataset.n='';draw();docSync('check')});
+   const ad=box.querySelector('.mt-add');if(ad)ad.onclick=()=>{cnt.value=n+1;cnt.dispatchEvent(new Event('input'));const rs=box.querySelectorAll('.mt-r');const last=rs[rs.length-1];if(last){const f=last.querySelector('input');f&&f.focus()}}};
+  if(!cnt.dataset.rep){cnt.dataset.rep=1;cnt.addEventListener('input',draw)}draw()})}
 
 /* 설문지·진단표 입력값을 이 기기에 임시 저장 */
 function persist(t){let s={};try{s=JSON.parse(localStorage.getItem(key(t))||'{}')}catch{}
  document.querySelectorAll('#doc [data-k]').forEach(el=>{const k=el.dataset.k;if(k in s){if(el.type==='checkbox'||el.type==='radio')el.checked=!!s[k];else el.value=s[k]}
-  if(el.dataset.bound)return;el.dataset.bound=1;const ev=el.type==='checkbox'||el.type==='radio'||el.tagName==='SELECT'?'change':'input';el.addEventListener(ev,()=>{document.querySelectorAll('#doc [data-k]').forEach(x=>{s[x.dataset.k]=x.type==='checkbox'||x.type==='radio'?x.checked:x.value});localStorage.setItem(key(t),JSON.stringify(s))})})}
+  if(el.dataset.bound)return;el.dataset.bound=1;const ev=el.type==='checkbox'||el.type==='radio'||el.tagName==='SELECT'?'change':'input';el.addEventListener(ev,()=>{try{s=Object.assign(JSON.parse(localStorage.getItem(key(t))||'{}'),{})}catch{};document.querySelectorAll('#doc [data-k]').forEach(x=>{s[x.dataset.k]=x.type==='checkbox'||x.type==='radio'?x.checked:x.value});localStorage.setItem(key(t),JSON.stringify(s))})})}
 
-/* ---------- 미팅 판단표 (대표님만 보는 한 장 · 미팅 중 휴대폰으로 체크) · 4강 전문가 판단표 + 예산 경계 + 결정권자 ---------- */
+/* ---------- 미팅 녹음 (고객 동의 후) · 판단표 앱 저장 ---------- */
+const REC={mr:null,chunks:[],t0:0,acc:0,timer:null,lock:null,mime:'',consent:false};
+const idb=()=>new Promise((ok,no)=>{const r=indexedDB.open('crm-rec',1);r.onupgradeneeded=()=>r.result.createObjectStore('c',{autoIncrement:true});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const idbDo=async(fn)=>{const db=await idb();return new Promise((ok,no)=>{const tx=db.transaction('c','readwrite'),st=tx.objectStore('c');const r=fn(st);tx.oncomplete=()=>ok(r&&r.result);tx.onerror=()=>no(tx.error)})};
+const recKey='crm-rec-meta';
+async function recBackup(blob){try{await idbDo(st=>st.add({id:cu.접수번호||'',blob}))}catch{}}
+async function recLeft(){try{const db=await idb();return await new Promise(ok=>{const out=[];const c=db.transaction('c').objectStore('c').openCursor();c.onsuccess=()=>{const x=c.result;if(x){out.push(x.value);x.continue()}else ok(out)};c.onerror=()=>ok([])})}catch{return []}}
+async function recClear(){try{await idbDo(st=>st.clear())}catch{};localStorage.removeItem(recKey)}
+const mmss=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(Math.floor(s%60)).padStart(2,'0');
+const recSec=()=>REC.acc+(REC.mr&&REC.mr.state==='recording'?(Date.now()-REC.t0)/1000:0);
+async function wake(){try{if('wakeLock' in navigator)REC.lock=await navigator.wakeLock.request('screen')}catch{}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&REC.mr&&REC.mr.state!=='inactive')wake()});
+function recBar(html){const b=$('recBar');if(b)b.innerHTML=html}
+function recIdle(msg=''){recBar(`<button class="mt-recbtn" id="recGo">● 미팅 시작 · 녹음</button><span class="mt-recmsg">${msg||'고객 동의를 받은 뒤 녹음합니다. 녹음 파일은 대표님 구글 드라이브에만 저장됩니다.'}</span>`);$('recGo').onclick=recAsk;recLeftCheck()}
+async function recLeftCheck(){const left=(await recLeft()).filter(x=>x.id===(cu.접수번호||''));const m=JSON.parse(localStorage.getItem(recKey)||'null');if(left.length&&m&&m.id===cu.접수번호){const box=document.createElement('div');box.className='mt-recwarn';box.innerHTML=`저장 안 된 지난 녹음이 있습니다 (약 ${Math.round((m.sec||0)/60)}분). <button id="recOld">지금 저장</button> <button id="recOldDl">기기에 받기</button>`;$('recBar').appendChild(box);
+ const blob=()=>new Blob(left.map(x=>x.blob),{type:m.mime||'audio/webm'});$('recOld').onclick=()=>recUpload(blob(),m.sec||0,m.mime);$('recOldDl').onclick=()=>recDownload(blob(),m.mime)}}
+function recAsk(){if(!cu.접수번호){recIdle('고객관리에서 고객을 고르고 들어와야 녹음할 수 있습니다.');return}
+ recBar(`<div class="mt-consent"><b>녹음 전에 고객께 이렇게 말씀해 주세요</b><p>"오늘 말씀을 정확히 반영하려고 상담 내용을 녹음해도 될까요? 견적 만들 때만 참고하고, 상담이 끝나고 1년 뒤 지웁니다. 원하지 않으시면 녹음 없이 진행하겠습니다."</p>
+ <label><input type="checkbox" id="recOk"> 고객이 녹음에 동의했습니다</label><div class="mt-recrow"><button class="mt-recbtn" id="recStart" disabled>● 녹음 시작</button><button class="mt-recsub" id="recNo">녹음 없이 진행</button></div></div>`);
+ $('recOk').onchange=e=>{$('recStart').disabled=!e.target.checked};$('recNo').onclick=()=>recIdle('녹음 없이 진행합니다.');$('recStart').onclick=recStart}
+async function recStart(){REC.consent=true;let s;
+ try{s=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}catch(e){recIdle('⚠️ 마이크를 쓸 수 없습니다. 주소창 왼쪽 자물쇠 → 마이크 허용 후 다시 눌러 주세요.');return}
+ REC.mime=['audio/mp4;codecs=mp4a.40.2','audio/mp4','audio/webm;codecs=opus','audio/ogg;codecs=opus'].find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m))||'';
+ await recClear();REC.chunks=[];REC.acc=0;
+ REC.mr=new MediaRecorder(s,REC.mime?{mimeType:REC.mime,audioBitsPerSecond:32000}:{});
+ REC.mr.ondataavailable=e=>{if(e.data&&e.data.size){REC.chunks.push(e.data);recBackup(e.data);localStorage.setItem(recKey,JSON.stringify({id:cu.접수번호,sec:recSec(),mime:REC.mime}))}};
+ REC.mr.start(10000);REC.t0=Date.now();wake();
+ const s2=stRead('meet');s2.recConsent=new Date().toISOString();stWrite('meet',s2);
+ recBar(`<div class="mt-recon"><span class="dot"></span><b id="recT">00:00</b><span class="mt-recmsg">녹음 중 · 이 화면을 켜 두세요</span><button class="mt-recsub" id="recPause">일시정지</button><button class="mt-recbtn" id="recEnd">■ 미팅 끝 · 저장</button></div>`);
+ REC.timer=setInterval(()=>{const t=$('recT');if(t)t.textContent=mmss(recSec())},1000);
+ $('recPause').onclick=()=>{if(REC.mr.state==='recording'){REC.mr.pause();REC.acc+=(Date.now()-REC.t0)/1000;$('recPause').textContent='계속';document.querySelector('.mt-recon').classList.add('paused')}else{REC.mr.resume();REC.t0=Date.now();$('recPause').textContent='일시정지';document.querySelector('.mt-recon').classList.remove('paused')}};
+ $('recEnd').onclick=recEnd}
+function recEnd(){const sec=recSec();clearInterval(REC.timer);REC.mr.onstop=()=>{REC.mr.stream.getTracks().forEach(t=>t.stop());try{REC.lock&&REC.lock.release()}catch{};const blob=new Blob(REC.chunks,{type:REC.mime||'audio/webm'});localStorage.setItem(recKey,JSON.stringify({id:cu.접수번호,sec,mime:REC.mime}));recUpload(blob,sec,REC.mime)};REC.mr.stop();meetSync(true)}
+function recDownload(blob,mime){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=(cu.접수번호||'meeting')+'_미팅녹음.'+(/mp4/.test(mime)?'m4a':'webm');a.click()}
+async function recUpload(blob,sec,mime){recBar(`<span class="mt-recmsg">⏳ 녹음 저장 중… (${Math.round(blob.size/1048576*10)/10}MB) 창을 닫지 마세요</span>`);
+ try{const tk=await (await fetch('/api/rec',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:cu.접수번호})})).json();if(!tk.ok)throw Error(tk.error||'로그인 필요');
+  const b64=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]||'');r.onerror=()=>no(r.error);r.readAsDataURL(blob)});
+  const r=await fetch(tk.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'recSave',ticket:tk.ticket,consent:REC.consent||true,mime:mime||blob.type,sec:Math.round(sec),b64}),redirect:'follow'});
+  const d=await r.json();if(!d.ok)throw Error(d.error||'저장 실패');
+  await recClear();const s2=stRead('meet');(s2.recs=s2.recs||[]).push({at:new Date().toISOString(),min:d.min,url:d.url});stWrite('meet',s2);meetSync(true);
+  sttBox();recIdle(`✅ 저장했습니다 (${d.min}분). <a href="${esc(d.url)}" target="_blank" rel="noopener">드라이브에서 듣기 ↗</a>`)}
+ catch(e){recBar(`<div class="mt-recwarn">⚠️ 저장하지 못했습니다: ${esc(e.message)}. 녹음은 이 기기에 남아 있습니다. <button id="recRetry">다시 저장</button> <button id="recDl">기기에 받기</button></div>`);$('recRetry').onclick=()=>recUpload(blob,sec,mime);$('recDl').onclick=()=>recDownload(blob,mime)}}
+window.addEventListener('beforeunload',e=>{if(REC.mr&&REC.mr.state!=='inactive'){e.preventDefault();e.returnValue=''}});
+// 판단표를 앱(구글 시트)에 저장: 고친 뒤 4초 지나면 자동
+let meetT=null;
+function meetSync(now){clearTimeout(meetT);if(!cu.접수번호||(!now&&curT()!=='meet'))return;const go=async()=>{const m=$('meetSaved');const st=stRead('meet');st._at=new Date().toISOString();stWrite('meet',st);try{const r=await fetch('/api/meet',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:cu.접수번호,data:st})});const d=await r.json();if(m)m.textContent=d.ok?'☁ 앱에 저장됨 '+new Date().toTimeString().slice(0,5):'⚠️ 앱 저장 실패 (이 기기에는 저장됨)'}catch{if(m)m.textContent='⚠️ 인터넷 연결 확인 (이 기기에는 저장됨)'}};if(now)go();else meetT=setTimeout(go,4000)}
+// 받아쓰기·요약 (필요할 때만 누름, 유료)
+const sttKey=()=>key('meet')+':stt';
+function hasRec(){const s=stRead('meet');return (s.recs&&s.recs.length)||/drive\.google\.com/.test(String(cu.미팅녹음||''))}
+function sumOf(){const s=stRead('meet');if(s.sum)return s.sum;try{return cu.미팅요약?JSON.parse(cu.미팅요약):null}catch{return null}}
+function sttCtx(){return ['성함','공간','평수','단지·현장명','제일걱정','중요한곳','안해도되는것','예산메모','희망시기'].filter(k=>cu[k]).map(k=>k+': '+cu[k]).join('\n')}
+function sttBox(){const box=$('sttBox');if(!box)return;const sum=sumOf(),job=JSON.parse(localStorage.getItem(sttKey())||'null');
+ if(job){box.innerHTML=`<div class="mt-recwarn">⏳ 받아쓰기 중입니다. 1시간 녹음은 보통 5~10분 걸립니다. 다른 화면에 다녀와도 됩니다. <span id="sttMsg"></span></div>`;sttPoll(job);return}
+ const btn=hasRec()?`<button class="mt-recsub" id="sttGo">📝 받아쓰기·요약${sum?' 다시':''}</button><span class="mt-recmsg">필요할 때만 누르세요. 녹음 1시간에 약 1,000원(처음 10시간 무료) + AI 요약 약 200원 (추정)</span>`:'';
+ box.innerHTML=(sum?sumCard(sum):'')+(btn?`<div class="mt-recrow" style="align-items:center">${btn}</div>`:'');
+ if($('sttGo'))$('sttGo').onclick=sttStart;if($('sumApply'))$('sumApply').onclick=()=>sumApply(sum)}
+async function sttStart(){$('sttGo').disabled=true;try{const r=await fetch('/api/stt',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:cu.접수번호,op:'start'})});const d=await r.json();if(!d.ok)throw Error(d.error);localStorage.setItem(sttKey(),JSON.stringify({job:d.job,file:d.file,at:Date.now()}));sttBox()}catch(e){$('sttBox').insertAdjacentHTML('beforeend',`<p class="mt-recwarn">⚠️ ${esc(e.message)}</p>`);$('sttGo').disabled=false}}
+let sttT=null;
+async function sttPoll(job){clearTimeout(sttT);if(curT()!=='meet')return;try{const r=await fetch('/api/stt',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:cu.접수번호,op:'poll',job:job.job,file:job.file,ctx:sttCtx()})});const d=await r.json();
+ if(!d.ok)throw Error(d.error);if(d.status==='failed'){localStorage.removeItem(sttKey());throw Error('받아쓰기 실패'+(d.error?': '+d.error:''))}
+ if(d.status==='completed'){localStorage.removeItem(sttKey());const s=stRead('meet');s.sum=d.summary;stWrite('meet',s);meetSync(true);sttBox();return}
+ const m=$('sttMsg');if(m)m.textContent='('+Math.round((Date.now()-job.at)/60000)+'분 지남)';sttT=setTimeout(()=>sttPoll(job),15000)}
+ catch(e){const b=$('sttBox');if(b)b.innerHTML=`<p class="mt-recwarn">⚠️ ${esc(e.message)} <button id="sttRe">다시 확인</button></p>`;if($('sttRe'))$('sttRe').onclick=()=>{if(localStorage.getItem(sttKey()))sttBox();else{localStorage.removeItem(sttKey());sttBox()}}}}
+function sumCard(o){const li=a=>(a||[]).filter(Boolean).map(x=>`<li>${esc(x)}</li>`).join('');const sec=(t,a)=>a&&a.length?`<h3>${t}</h3><ul>${li(a)}</ul>`:'';
+ const E={반영:'✅',수정:'🔄',제외:'✋',추가:'➕',미정:'·'};
+ return `<div class="mt-sum"><h3>🤖 미팅 요약 <small>${o.at?esc(new Date(o.at).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})):''}${o.txtUrl?` · <a href="${esc(o.txtUrl)}" target="_blank" rel="noopener">받아쓰기 전문 ↗</a>`:''}</small></h3><p>${esc(o.summary||'')}</p>
+ ${sec('정해진 것',o.decided)}${o.judgments&&o.judgments.length?`<h3>판단</h3><ul>${o.judgments.map(j=>`<li>${E[j.verdict]||''} <b>${esc(j.item)}</b> ${esc(j.verdict)}${j.reason?' · '+esc(j.reason):''}${j.alt?' → '+esc(j.alt):''}${j.customer&&j.customer!=='미정'?' <small>(고객: '+esc(j.customer==='다른안'?'다른 안':j.customer)+')</small>':''}</li>`).join('')}</ul>`:''}
+ ${sec('견적 쓸 때 참고',o.quoteNotes)}${sec('우리가 한 약속',o.promises)}${sec('고객이 할 일',o.customerTodo)}${sec('다시 확인할 것',o.openQuestions)}
+ <p class="mt-note">AI가 받아쓰기로 정리한 것입니다. 틀린 곳이 있을 수 있으니 전문과 함께 확인해 주세요.</p><button class="mt-recsub" id="sumApply">판단표 빈 칸에 넣기</button></div>`}
+function sumApply(o){const s=stRead('meet');const put=(k,v)=>{if(v&&!String(s[k]||'').trim())s[k]=v};
+ if(o.plan&&o.plan!=='?'&&!['A','B','C','?'].some(p=>s['plan:'+p]))s['plan:'+o.plan]=true;
+ put('bTarget',o.budgetTarget);put('bMax',o.budgetMax);put('sStart',o.startDate);put('sMove',o.moveDate);
+ put('nPromise',[...(o.promises||[]),...(o.customerTodo||[]).map(x=>'고객: '+x)].join('\n'));
+ (o.judgments||[]).forEach(j=>{let i=[...Array(8).keys()].find(i=>String(s['jn'+i]||'').replace(/\s/g,'')===String(j.item).replace(/\s/g,''));if(i==null)i=[...Array(8).keys()].find(i=>!String(s['jn'+i]||'').trim());if(i==null)return;
+  s['jn'+i]=s['jn'+i]||j.item;const v=j.verdict==='추가'?'반영':j.verdict;if(v!=='미정'){['반영','수정','제외'].forEach(x=>s['j'+i+':'+x]=x===v)}put('jr'+i,[j.reason,j.alt&&'대안: '+j.alt].filter(Boolean).join(' · '))});
+ stWrite('meet',s);meetSync(true);meet()}
+/* ---------- 미팅 판단표 (대표님만 봄 · 녹음 → 범위 정하기 → 다음 약속) ---------- */
 function meet(){
+ try{const sv=cu.미팅판단표?JSON.parse(cu.미팅판단표):null,lo=stRead('meet');if(sv&&(!Object.keys(lo).length||String(sv._at||'')>String(lo._at||''))){stWrite('meet',sv);localStorage.setItem(key('meet')+':init','1')}}catch{}
  const da={};String(cu.진단서답변||'').split('\n').forEach(l=>{const m=l.match(/^([^:]{1,30}):\s?(.*)$/);if(m)da[m[1].trim()]=m[2].trim()});
  const d=AI||{},g=d.budget||{},rep=stRead('report'),bud=stRead('budget');
  const worry=cu.제일걱정||da['가장 피하고 싶은 일']||'',money=da['예산']||(cu.예산메모||'').split('/')[0].trim(),when=da['희망 시기']||cu.희망시기||'';
  const ag=[1,2,3].map(i=>String(rep['ag'+i]||'').replace(/^[①②③]\s*/,'')).filter(Boolean);if(!ag.length)(d.agenda||[]).forEach(x=>ag.push(x));
- // 판단할 요구: 고객이 지키고 싶은 것 → 반영 후보, 줄여도 된다고 한 것·힘 뺄 곳 → 제외 후보, 금액이 갈리는 결정 → 판단 필요
+ // 범위 정하기: 지키고 싶은 것 → 반영, 금액이 갈리는 결정 → 판단 필요, 줄여도 되는 것 → 제외
  const rows=[],seen=new Set(),add=(n,j,r)=>{n=String(n||'').trim();const k=n.replace(/\s/g,'').slice(0,8);if(!n||seen.has(k)||rows.length>=6)return;seen.add(k);rows.push({n,j,r:String(r||'').trim()})};
- add(da['꼭 지키고 싶은 것']||cu.중요한곳,'반영','고객이 꼭 지키고 싶다고 한 것');
+ add(da['꼭 지키고 싶은 것']||cu.중요한곳,'반영','고객이 꼭 지키고 싶다고 함');
  (g.up||[]).forEach(x=>add(x.item,'반영',x.reason));
  (g.forks||[]).forEach(x=>add(x.item,'',x.decide));
- add(da['줄여도 되는 것']||cu.안해도되는것,'제외','고객이 줄여도 된다고 한 것');
+ add(da['줄여도 되는 것']||cu.안해도되는것,'제외','고객이 줄여도 된다고 함');
  (d.skips||[]).forEach(x=>add(x.item,'제외',x.reason));
  const base=rows.length;while(rows.length<Math.min(base+2,8))rows.push({n:'',j:'',r:''});
- const J=[['반영','✅','그대로'],['수정','🔄','목적은 두고 방법을 바꿈'],['제외','✋','권하지 않음'],['추가','➕','전문가 제안']];
  const chips=(k,list,type='radio')=>`<div class="mt-chips">${list.map(([v,l])=>`<label class="mt-chip"><input type="${type}" name="${k}" data-k="${k}:${esc(v)}"><span>${l}</span></label>`).join('')}</div>`;
  const fld=(k,lab,ph='',v='')=>`<label class="mt-f"><span>${esc(lab)}</span>${inp(k,v,ph)}</label>`;
- const plan=bud.p1||'',pl=i=>{const v=String(bud['p'+i]||'').trim();return v?' · '+v+'만 원':''};
+ const pl=i=>{const v=String(bud['p'+i]||'').trim();return v?' '+v+'만':''};
  $('doc').innerHTML=`<div class="mt">
- <div class="mt-top"><span class="mt-tag">대표님만 보는 자료 · 고객에게 보내지 않음</span><h1>미팅 판단표</h1><p>${esc(cu.성함||'고객')} 님 · ${esc([cu['단지·현장명']||cu.지역,cu.평수&&String(cu.평수).replace(/평$/,'')+'평'].filter(Boolean).join(' · ')||'현장')}${cu.미팅일?' · 미팅 '+esc(cu.미팅일):''}</p></div>
- <section class="mt-card"><h2>고객 한눈에</h2><div class="mt-tiles">
+ <div class="mt-rec no-print" id="recBar"></div>
+ <div class="no-print" id="sttBox"></div>
+ <div class="mt-top"><span class="mt-tag">대표님만 보는 자료 · 고객에게 보내지 않음</span><h1>미팅 판단표</h1><p>${esc(cu.성함||'고객')} 님 · ${esc([cu['단지·현장명']||cu.지역,cu.평수&&String(cu.평수).replace(/평$/,'')+'평'].filter(Boolean).join(' · ')||'현장')}${cu.미팅일?' · 미팅 '+esc(cu.미팅일):''}</p><span class="mt-saved no-print" id="meetSaved">${cu.접수번호?'누르면 앱에 자동 저장됩니다':'고객관리에서 고객을 고르고 들어오면 앱에 저장됩니다'}</span></div>
+ <section class="mt-card mt-sum0"><div class="mt-tiles">
   <div class="mt-tile hot"><span>제일 걱정</span><b>${esc(worry||'진단서에 없음')}</b></div>
   <div class="mt-tile"><span>진단서 예산</span><b>${esc(money||'아직 모름')}</b></div>
   <div class="mt-tile"><span>희망 시기</span><b>${esc(when||'아직 모름')}</b></div></div>
   ${ag.length?`<h3>오늘 꼭 정할 것</h3><ol class="mt-ag">${ag.map((x,i)=>`<li><label><input type="checkbox" data-k="agok${i}"> <span>${esc(x)}</span></label></li>`).join('')}</ol>`:''}</section>
- <section class="mt-card"><h2>① 전문가 판단표</h2><p class="mt-note">요구마다 판단을 고르고 이유와 대안을 남깁니다. 판단은 분명하게, 선택은 고객이 합니다.</p>
-  <div class="mt-legend">${J.map(([v,e,h])=>`<span>${e} ${v} <small>${h}</small></span>`).join('')}</div>
-  ${rows.map((r,i)=>`<div class="mt-row${r.n?'':' blank'}">
-   <div class="mt-rq">${inp('jn'+i,r.n,'고객 요구 (예: 거실 벽 전체 수납)')}</div>
-   ${chips('j'+i,J.map(([v,e])=>[v,e+' '+v]))}
-   ${ta('jr'+i,r.r?'이유: '+r.r:'','이유: 고객이 말한 기준과 연결해서',3)}
-   ${ta('ja'+i,'','대안: 대신 이렇게',1)}
-   <div class="mt-fin"><span>고객 선택</span>${chips('jf'+i,[['동의','동의'],['고민','고민 중'],['다른안','다른 안']])}</div></div>`).join('')}
-  ${rows.some(r=>r.j)?`<p class="mt-note">미리 골라 둔 판단은 진단서·AI 초안 기준 추천입니다. 미팅에서 바꿔 주세요.</p>`:''}</section>
- <section class="mt-card"><h2>② 고객이 기우는 안</h2>${chips('plan',[['A','A 필수형'+pl(0)],['B','B 추천형 ★'+pl(1)],['C','C 완성형'+pl(2)],['?','아직 모름']])}
-  ${ta('planWhy','','왜 그 안인지 (고객이 한 말 그대로)',2)}</section>
- <section class="mt-card"><h2>③ 예산 경계</h2><p class="mt-note">가치를 먼저 정리한 뒤에 묻습니다. "가능하면 이 안에서"와 "이 이상은 싫다"를 나눠서 적습니다.</p>
-  <div class="mt-two">${fld('bTarget','목표 예산','예: 5,000만 원 전후')}${fld('bMax','상한선','예: 5,500만 원')}</div>
-  <h3>예산 상태</h3>${chips('bState',[['확정','확정'],['범위','범위만 확인'],['미확정','미확정']])}
-  <h3>원하는 공사와 맞는지</h3>${chips('bFit',[['적합','🟢 적합'],['조정','🟡 조정 필요'],['여유','🔵 여유']])}</section>
- <section class="mt-card"><h2>④ 일정</h2><div class="mt-two">${fld('sKey','잔금·열쇠 받는 날','예: 3월 2일')}${fld('sStart','공사 시작 가능일','예: 3월 3일')}${fld('sMove','입주 날짜',when)}${fld('sRule','공사 가능 시간·관리 규정','예: 평일 9~17시')}</div>
-  <h3>일정 여유</h3>${chips('sFit',[['충분','충분'],['빠듯','빠듯함'],['불가','이 일정은 어려움']])}</section>
- <section class="mt-card"><h2>⑤ 결정권자</h2>${chips('who',[['본인','본인'],['배우자','배우자'],['부부','부부 함께'],['부모님','부모님'],['기타','기타']],'checkbox')}
-  <h3>오늘 결정권자가 함께 왔나요</h3>${chips('whoIn',[['예','예'],['아니요','아니요 · 다시 설명 필요']])}
-  ${ta('whoMemo','','결정권자가 중요하게 보는 것',1)}</section>
- <section class="mt-card"><h2>⑥ 다음 단계와 약속</h2><div class="mt-two">${fld('nMeasure','실측 날짜','예: 12월 20일 오전')}${fld('nQuote','견적 전달 날짜','예: 실측 후 3일 안')}</div>
-  ${ta('nPromise',cu.약속내용||'','우리가 한 약속 (그대로 적기)',2)}${ta('nCustomer','','고객이 할 일 (평면도, 사진, 가족과 상의 등)',2)}</section>
- <section class="mt-card"><h2>놓치지 말 것</h2><ul class="mt-check">${['예산은 원하는 것을 먼저 정리한 뒤에 묻기','요구마다 판단 · 이유 · 대안 남기기','"안 하셔도 됩니다"를 말할 곳 짚기','결정권자에게 같은 설명이 가는지 확인','끝나기 전에 오늘 정한 것을 소리 내어 요약','다음 연락 날짜를 정하고 나오기'].map((x,i)=>`<li><label><input type="checkbox" data-k="ck${i}"> <span>${esc(x)}</span></label></li>`).join('')}</ul></section>
+ <section class="mt-card"><h2>① 고객과 범위 정하기</h2>
+  ${rows.map((r,i)=>`<div class="mt-row${r.n?'':' blank'}">${inp('jn'+i,r.n,'고객 요구 (예: 거실 수납장)')}${chips('j'+i,[['반영','✅ 반영'],['수정','🔄 바꿔서'],['제외','✋ 제외']])}${inp('jr'+i,r.r,'이유 · 대안 한 줄')}</div>`).join('')}
+  <div class="mt-grid">
+   <div><h3>기우는 안</h3>${chips('plan',[['A','A'+pl(0)],['B','B★'+pl(1)],['C','C'+pl(2)],['?','미정']])}</div>
+   <div><h3>예산</h3><div class="mt-two">${fld('bTarget','목표','예: 5,000만')}${fld('bMax','상한','예: 5,500만')}</div></div>
+   <div><h3>일정</h3><div class="mt-two">${fld('sStart','공사 시작','예: 3월 3일')}${fld('sMove','입주',when)}</div></div>
+   <div><h3>결정권자</h3>${chips('who',[['본인','본인'],['배우자','배우자'],['부부','부부'],['부모님','부모님']],'checkbox')}${chips('whoIn',[['예','오늘 함께 옴'],['아니요','다시 설명 필요']])}</div>
+  </div></section>
+ <section class="mt-card"><h2>② 다음 약속</h2><div class="mt-two">${fld('nMeasure','실측','예: 12월 20일 오전')}${fld('nQuote','견적 전달','예: 실측 후 3일 안')}</div>
+  ${ta('nPromise',cu.약속내용||'','우리가 한 약속 · 고객이 할 일',2)}</section>
  </div>`;
  persist('meet');
+ recIdle();sttBox();if(!$('doc').dataset.meetBound){$('doc').dataset.meetBound=1;$('doc').addEventListener('input',()=>meetSync());$('doc').addEventListener('change',()=>meetSync())}
  // 추천 판단은 처음 한 번만 미리 골라 둠 (대표님이 바꾸면 그대로)
  const ik=key('meet')+':init';if(!localStorage.getItem(ik)){rows.forEach((r,i)=>{if(r.j){const el=document.querySelector(`[data-k="j${i}:${r.j}"]`);if(el){el.checked=true;el.dispatchEvent(new Event('change'))}}});localStorage.setItem(ik,'1')}
 }
