@@ -14,7 +14,7 @@ export async function saveDiag(env,{id,name,phone,answers,source},waitUntil){
   const res=await r.json().catch(()=>null);
   if(!r.ok||!res||!res.ok)throw Error(res&&res.error||('HTTP '+r.status));
   const who=body.name||'고객';
-  waitUntil(pushAll(env,{title:'📝 진단서 도착 · '+who+' 님',body:'오늘 안에 2차 전화하세요'+(a['가장 피하고 싶은 일']?'\n걱정: '+a['가장 피하고 싶은 일']:''),url:'/crm.html',tag:'diag-'+Date.now()}).catch(e=>console.error('push',e.message)));
+  waitUntil(pushAll(env,{title:'📝 사전진단서 도착 · '+who+' 님',body:'오늘 안에 2차 전화하세요'+(a['가장 피하고 싶은 일']?'\n걱정: '+a['가장 피하고 싶은 일']:''),url:'/crm.html',tag:'diag-'+Date.now()}).catch(e=>console.error('push',e.message)));
   // AI 현장 사전분석 초안 (키가 있을 때만). 응답 뒤 30초 안에 못 끝나면 앱의 [AI 초안 만들기] 버튼으로 다시 만들 수 있음
   if(env.ANTHROPIC_API_KEY&&res.id)waitUntil(autoDraft(env,res.id,a,who).catch(e=>console.error('ai draft',e.message)));
   return res;
