@@ -36,7 +36,7 @@ function report(st,cu,projects){const shop=st.area!==undefined&&st.hh===undefine
  const nm=cu['단지·현장명']||[cu.지역,cu.평수&&cu.평수+'평'].filter(Boolean).join(' ')||'현장';
  const y=num(st.year),age=y&&y>1900?today.getFullYear()-y:null;
  const tiles=shop?[['면적·층',st.area],['전면 폭',st.front],['이전 업종',st.prev],['화장실',st.wc]]
-  :[['준공',y?y+'년':st.yearAsk||'',age!=null?age+'년 차':''],['세대수',st.hh],['층',st.fl],['난방',st.heat],['평형',st.py]];
+  :[['준공',y?y+'년':st.yearAsk||'',age!=null?age+'년 차':''],['세대수',st.hh],['층',st.fl],['난방',st.heat],['엘리베이터',st.elev],['평형',st.py]];
  const checks=[0,1,2,3].map(i=>[t(st['c'+i+'n']),strip(st['c'+i+'v'])]).filter(r=>r[0]);
  const skips=[0,1,2].map(i=>[t(st['s'+i+'n']),strip(st['s'+i+'v'])]).filter(r=>r[0]);
  const ag=[1,2,3].map(i=>strip(st['ag'+i])).filter(Boolean);

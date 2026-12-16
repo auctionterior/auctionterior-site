@@ -10,5 +10,5 @@ export async function onRequestGet({params,env}){
   let o;try{o=JSON.parse(d.data)}catch{return page('옥션테리어하우징',NOT,404)}
   const title=(o.kind==='budget'?'예산 제안서':'현장 사전분석')+' | 옥션테리어하우징';
   const json=JSON.stringify(o).replace(/</g,'\\u003c');
-  return page(title,`<div id="view"></div><button class="pdf" onclick="print()">PDF로 저장</button><script src="/docs-view.js?v=4"></script><script>(async()=>{const o=${json};let p=[];try{p=(await (await fetch('/data/projects.json')).json()).filter(x=>x.published!==false)}catch{}document.getElementById('view').innerHTML=DocView[o.kind](o.state,o.customer,p)})()</script>`);
+  return page(title,`<div id="view"></div><button class="pdf" onclick="print()">PDF로 저장</button><script src="/docs-view.js?v=5"></script><script>(async()=>{const o=${json};let p=[];try{p=(await (await fetch('/data/projects.json')).json()).filter(x=>x.published!==false)}catch{}document.getElementById('view').innerHTML=DocView[o.kind](o.state,o.customer,p)})()</script>`);
 }

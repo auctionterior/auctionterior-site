@@ -2,6 +2,7 @@
 // diag.html(/api/inquiry)과 탈리 폼(/api/tally)이 함께 씁니다.
 import {pushAll} from './_push.js';
 import {draftReport,saveDraft} from './_analyze.js';
+import {aptFacts,mergeApt} from './_apt.js';
 
 const clean=(v,n)=>String(v??'').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g,' ').slice(0,n);
 
@@ -21,8 +22,19 @@ export async function saveDiag(env,{id,name,phone,answers,source},waitUntil){
 }
 
 async function autoDraft(env,id,a,who){
+  const t0=Date.now();
   const cu={공간:a['공간']||'',진단서답변:Object.entries(a).map(([k,v])=>k+': '+v).join('\n')};
-  const d=await draftReport(env,cu);
+  // 상담 신청서에 적은 지역·평수도 함께 (단지 찾기에 필요)
+  try{const r=await fetch(env.INQUIRY_WEBHOOK_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'list',secret:env.INQUIRY_SECRET}),redirect:'follow'});
+    const row=((await r.json()).items||[]).find(x=>String(x.접수번호)===String(id));
+    if(row)['성함','지역','단지·현장명','평수','공간','희망시기'].forEach(k=>{if(row[k]&&!cu[k])cu[k]=String(row[k]).slice(0,100)})}catch(e){console.error('row',e.message)}
+  // 단지 정보 찾기는 초안과 동시에. 응답 뒤 30초 제한이 있어 늦으면 초안만 먼저 저장
+  const apt=aptFacts(env,cu).catch(e=>{console.error('apt',e.message);return null});
+  let d=await draftReport(env,cu);
+  const late=Symbol();const left=Math.max(0,26000-(Date.now()-t0));
+  const af=await Promise.race([apt,new Promise(r=>setTimeout(()=>r(late),left))]);
+  if(af===late)(d.ownerNotes||(d.ownerNotes=[])).unshift('단지 정보 찾기가 늦어 이번 초안에는 못 넣었습니다. 앱에서 [AI 초안 만들기]를 다시 누르면 넣어 드립니다.');
+  else d=mergeApt(d,af);
   await saveDraft(env,id,d);
   await pushAll(env,{title:'🤖 사전분석 초안 준비 · '+who+' 님',body:'앱에서 확인·수정한 뒤 고객에게 보내세요',url:'/crm.html',tag:'ai-'+id});
 }
