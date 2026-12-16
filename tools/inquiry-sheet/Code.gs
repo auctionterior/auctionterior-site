@@ -11,7 +11,7 @@ const COLS = ['접수번호','접수일시','등급','등급근거','유효문�
   '1차전화','사전진단서','2차전화','자료1','자료2','전날안내','첫연락일시','마지막연락일','미팅일','후속미팅일',
   '예산메모','중요한곳','제일걱정','안해도되는것','약속내용','약속기한',
   '견적발송일','견적금액(만원)','계약금액(만원)','보류·종료사유','다시가능조건','재접촉예정일','재접촉횟수','재접촉결과','연락기록','진단서답변','메모','후속알림','개인정보동의','접수페이지',
-  '이메일','연락가능시간','현장상태','소유형태','선호스타일','입주·완료일','현장방문가능','타업체상담','참고자료'];
+  '이메일','연락가능시간','현장상태','소유형태','선호스타일','입주·완료일','현장방문가능','타업체상담','참고자료','AI분석초안'];
 const STATUS = ['미팅 전','미팅 예정','미팅 완료','견적발송','계약','보류','종료'];
 const LISTS = {
   '유효문의': ['판단대기','예','아니오'],
@@ -25,7 +25,7 @@ const LISTS = {
   '재접촉결과': ['','연락 안 됨','통화·관심 있음','통화·아직 보류','재상담 예약','계약','종료'],
 };
 const DATES = ['견적발송일','재접촉예정일','마지막연락일','미팅일','후속미팅일','약속기한'];
-const READONLY = ['접수번호','접수일시','등급근거','첫연락일시','연락기록','진단서답변','후속알림','개인정보동의','접수페이지'];
+const READONLY = ['접수번호','접수일시','등급근거','첫연락일시','연락기록','진단서답변','후속알림','개인정보동의','접수페이지','AI분석초안'];
 const SITE_DEFAULT = 'https://auctionterior.co.kr';
 // 대표님 구글폼 '옥션테리어하우징 인테리어 상담 신청서' (편집 주소의 /d/ 뒤 값)
 const FORM_DEFAULT = '1x4L7idS2o_VdZfL53WeWBCUqEcvRZwaeWzFdpsCpIMQ';
@@ -109,6 +109,9 @@ function doPost(e) {
     if (d.action === 'update') return out({ ok: true, item: updateOne(d.id, d.fields || {}, d.log) });
     if (d.action === 'create') return out({ ok: true, id: saveInquiry(Object.assign({}, d.fields, { manual: true })) });
     if (d.action === 'diag') return out({ ok: true, id: saveDiag(d) });
+    if (d.action === 'aiDraft') return out({ ok: true, id: saveAiDraft(d.id, d.draft) });
+    if (d.action === 'shareSave') return out({ ok: true, token: shareSave(d) });
+    if (d.action === 'shareGet') return out(shareGet(d.token));
     if (d.action === 'office') return out({ ok: true, data: officeData() });
     if (d.action === 'pushGet') return out(Object.assign({ ok: true }, pushData()));
     if (d.action === 'pushSet') { if (!props().getProperty('VAPID')) props().setProperty('VAPID', JSON.stringify(d.vapid)); return out(Object.assign({ ok: true }, pushData())); }
@@ -220,6 +223,44 @@ function saveDiag(d) {
   const name = sh.getRange(row, C['성함']).getValue();
   mail('[진단서 도착] ' + name + ' 님 · 오늘 안에 2차 전화', name + ' 님이 사전진단서를 작성했습니다.\n\n제일 걱정: ' + (a['가장 피하고 싶은 일'] || '-') + '\n\n' + text + '\n\n고객관리 앱: https://auctionterior.co.kr/crm.html');
   return String(sh.getRange(row, 1).getValue());
+}
+
+/** AI가 쓴 현장 사전분석 초안(JSON)을 고객 줄에 저장. 고객에게는 대표님 확인 후에만 나감 */
+function saveAiDraft(id, draft) {
+  const sh = sheet();
+  if (sh.getRange(1, C['AI분석초안']).getValue() !== 'AI분석초안') sh.getRange(1, C['AI분석초안']).setValue('AI분석초안').setFontWeight('bold').setBackground('#2c2925').setFontColor('#f0e6d6');
+  const ids = sh.getRange(2, 1, Math.max(1, sh.getLastRow() - 1), 1).getValues().map(r => String(r[0]));
+  const i = ids.indexOf(String(id));
+  if (i < 0) throw Error('고객을 찾을 수 없습니다: ' + id);
+  const v = String(draft || '');
+  if (v.length > 45000 || v.charAt(0) !== '{') throw Error('초안 형식 오류');
+  sh.getRange(i + 2, C['AI분석초안']).setValue(v);
+  const log = sh.getRange(i + 2, C['연락기록']);
+  log.setValue(stamp() + ' AI 사전분석 초안 생성' + (log.getValue() ? '\n' + log.getValue() : ''));
+  return String(id);
+}
+
+/** 고객에게 보낸 자료 링크(/r/토큰) 저장소: '공유자료' 시트. 대표님이 확인한 내용만 들어옵니다 */
+const SHARE = '공유자료';
+function shareSheet() {
+  const ss = SpreadsheetApp.getActive();
+  let sh = ss.getSheetByName(SHARE);
+  if (!sh) { sh = ss.insertSheet(SHARE); sh.getRange(1, 1, 1, 5).setValues([['토큰', '접수번호', '자료', '만든때', '내용']]).setFontWeight('bold'); sh.setFrozenRows(1); }
+  return sh;
+}
+function shareSave(d) {
+  if (!/^[0-9a-f]{20}$/.test(String(d.token)) || String(d.data || '').length > 45000) throw Error('형식 오류');
+  shareSheet().appendRow([d.token, clean(d.id, 30), d.kind === 'budget' ? '자료② 예산 제안서' : '자료① 현장 사전분석', new Date(), String(d.data)]);
+  const ids = sheet().getRange(2, 1, Math.max(1, sheet().getLastRow() - 1), 1).getValues().map(r => String(r[0]));
+  const i = ids.indexOf(String(d.id));
+  if (i >= 0) { const log = sheet().getRange(i + 2, C['연락기록']); log.setValue(stamp() + ' 고객용 링크 만듦 (' + (d.kind === 'budget' ? '자료②' : '자료①') + ')' + (log.getValue() ? '\n' + log.getValue() : '')); }
+  return d.token;
+}
+function shareGet(token) {
+  if (!/^[0-9a-f]{20}$/.test(String(token))) return { ok: false };
+  const f = shareSheet().getRange('A:A').createTextFinder(String(token)).matchEntireCell(true).findNext();
+  if (!f) return { ok: false };
+  return { ok: true, data: String(shareSheet().getRange(f.getRow(), 5).getValue()) };
 }
 
 /* ---------- 구글폼 상담 신청서 ---------- */

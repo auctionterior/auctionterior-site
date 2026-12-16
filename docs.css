@@ -43,13 +43,30 @@ textarea.line{border:1px solid #bdb5aa;min-height:52px;resize:vertical}
 .scroll{overflow-x:auto}
 @media(max-width:820px){.scroll .items{min-width:620px}}
 @media print{.scroll{overflow:visible}.scroll .items{min-width:0}}
-.cases{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:8px 0 14px}
+.cases{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:8px 0 14px}
 .case{border:1px solid #bdb5aa;padding:8px;display:flex;flex-direction:column;gap:6px}
 .case img{width:100%;aspect-ratio:4/3;object-fit:cover;background:#eee}
-.case select{font:inherit;border:1px solid #ddd;padding:4px;background:#fff}
+.case select{font:inherit;min-width:0;width:100%;border:1px solid #ddd;padding:4px;background:#fff}
 .case textarea{border:1px dashed #ccc;font:inherit;min-height:44px;resize:vertical}
 .plans td{vertical-align:top}
 .plans th .small{font-weight:400}
 .grand th,.grand td{background:#f7f1e6;font-weight:700}
-@media(max-width:820px){.cases{grid-template-columns:1fr}}
+@media screen and (max-width:820px){.cases{grid-template-columns:1fr}}
 @media print{.case select{border:0;appearance:none;font-weight:600}.case textarea{border:0}}
+/* AI 초안 */
+.aibox{max-width:794px;margin:0 auto 12px;background:#fff8ea;border:1px solid #e6cf9f;border-radius:10px;padding:12px 14px;font-size:14px;line-height:1.6;color:#2b2723}
+.aibox .aibtn{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.aibox button{background:#2b2723;color:#f7f3ee;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+.aibox button.sub{background:#fff;color:#2b2723;border:1px solid #bdb5aa}
+.aibox button:disabled{opacity:.5}
+.aibox .notes{background:#fff;border-radius:8px;padding:8px 12px;margin:8px 0}
+.aibox .notes ul{margin:4px 0 0 18px;padding:0}
+.aibox .okchk{display:block;margin-top:8px;font-weight:600}
+#doc .ask{background:#fff1c2!important}
+@media print{.ask0:placeholder-shown{display:none}}
+.cases.one{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.cases.one .case{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:8px 12px;align-items:start}
+.cases.one .case{grid-template-rows:auto auto 1fr}.cases.one .case select{grid-column:1/-1}.cases.one .case img{grid-row:2/span 2}
+#yr{width:64px}
+.aibox .btn{display:inline-block;background:#2b2723;color:#f7f3ee;border-radius:8px;padding:9px 14px;font-size:14px;text-decoration:none}.aibox .btn.sub{background:#fff;color:#2b2723;border:1px solid #bdb5aa}
+.aibox.share{margin-top:12px}.aibox .lnk{margin:6px 0;word-break:break-all;font-size:15px}
