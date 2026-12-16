@@ -61,15 +61,18 @@ async function official(env,cu){
   if(!env.DATA_GO_KR_KEY)return null;
   const w=where(cu);if(!w.codes.length||!w.name)return null;
   let list=[];
-  for(const c of w.codes.slice(0,6)){try{list=list.concat(await call(env,'/AptListService3/getSigunguAptList3',{sigunguCode:c,pageNo:'1',numOfRows:'1000'}))}catch(e){console.error('apt list',e.message)}}
+  // 서비스 버전이 자주 바뀌어 새 버전부터 차례로 시도 (2026-10 기준 목록 4판, 기본·상세 V5)
+  const errs=[];
+  for(const c of w.codes.slice(0,6)){for(const v of ['4','3']){try{const r=await call(env,`/AptListService${v}/getSigunguAptList${v}`,{sigunguCode:c,pageNo:'1',numOfRows:'1000'});if(r.length){list=list.concat(r);break}}catch(e){errs.push('목록'+v+' '+e.message.slice(0,60));console.error('apt list',v,e.message)}}}
+  if(!list.length)return {miss:true,candidates:[],err:errs.slice(0,2).join(' / ')||'단지 목록이 비어 있음'};
   const seen=new Set();list=list.filter(it=>it.kaptCode&&!seen.has(it.kaptCode)&&seen.add(it.kaptCode));
   const best=list.map(it=>({it,s:score(it,w)})).sort((a,b)=>b.s-a.s);
   if(!best.length||best[0].s<4)return {miss:true,candidates:best.slice(0,3).map(x=>x.it.kaptName)};
   const top=best[0].it,code=top.kaptCode;
   // 기본정보·상세정보 (서비스 버전이 바뀌어도 되도록 차례로 시도)
   let b={},d={};
-  for(const v of ['V4','V3']){try{const r=await call(env,`/AptBasisInfoService${v}/getAphusBassInfo${v}`,{kaptCode:code});if(r[0]){b=r[0];break}}catch(e){console.error('apt basis',v,e.message)}}
-  for(const v of ['V4','V3']){try{const r=await call(env,`/AptBasisInfoService${v}/getAphusDtlInfo${v}`,{kaptCode:code});if(r[0]){d=r[0];break}}catch(e){console.error('apt detail',v,e.message)}}
+  for(const v of ['V5','V4','V3']){try{const r=await call(env,`/AptBasisInfoService${v}/getAphusBassInfo${v}`,{kaptCode:code});if(r[0]){b=r[0];break}}catch(e){console.error('apt basis',v,e.message)}}
+  for(const v of ['V5','V4','V3']){try{const r=await call(env,`/AptBasisInfoService${v}/getAphusDtlInfo${v}`,{kaptCode:code});if(r[0]){d=r[0];break}}catch(e){console.error('apt detail',v,e.message)}}
   const used=first(b,['kaptUsedate','useDate']);const top2=first(b,['kaptTopFloor','ktownFlrNo']);const pk=(+first(d,['kaptdPcnt'])||0)+(+first(d,['kaptdPcntu'])||0);
   return {src:'공공데이터포털(K-apt) 공동주택 기본정보',name:first(b,['kaptName'])||top.kaptName,kaptCode:code,addr:first(b,['kaptAddr','doroJuso'])||[top.as1,top.as2,top.as3,top.as4].filter(Boolean).join(' '),
     year:used.slice(0,4),used:used?used.replace(/^(\d{4})(\d{2})(\d{2}).*/,'$1년 $2월'):'',households:first(b,['kaptdaCnt','hoCnt']),dongs:first(b,['kaptDongCnt']),
@@ -108,9 +111,10 @@ export async function aptFacts(env,cu){
   let a=null;
   try{a=await official(env,cu)}catch(e){console.error('apt official',e.message)}
   if(a&&!a.miss)return a;
+  const why=!env.DATA_GO_KR_KEY?'공공데이터 키 없음':!a?'지역(시·구)을 못 알아봄':a.err||(a.candidates&&a.candidates.length?'이름이 맞는 단지 없음':'못 찾음');
   let s=null;try{s=await searched(env,cu)}catch(e){console.error('apt search',e.message)}
-  if(s&&!s.miss)return s;
-  return {miss:true,candidates:(a&&a.candidates)||[],note:(s&&s.note)||''};
+  if(s&&!s.miss){s.why=why;return s}
+  return {miss:true,candidates:(a&&a.candidates)||[],note:[(s&&s.note)||'','공식 자료: '+why].filter(Boolean).join(' · ')};
 }
 
 // 찾은 값을 초안에 넣기 (기본정보 칸 + 대표님 메모에 출처)
@@ -128,7 +132,7 @@ export function mergeApt(draft,a){
   const src=a.src+(a.name?' · '+a.name:'')+(a.addr?' ('+a.addr+')':'')+(a.used?' · 사용승인 '+a.used:'')+(a.hall?' · '+a.hall:'')+(a.parking?' · 주차 '+unit(a.parking,'대'):'')+(a.sources&&a.sources.length?' · 출처 '+a.sources.join(' '):'');
   // 단지 정보를 찾았으니 'AI가 쓴 준공·세대수·난방 확인할 것' 메모는 뺌
   for(let i=notes.length-1;i>=0;i--)if(/준공|세대수/.test(notes[i])&&/확인/.test(notes[i])&&!/공사|신고|평면/.test(notes[i]))notes.splice(i,1);
-  notes.unshift('단지 정보 출처: '+src+'. 고객 단지와 같은 곳이 맞는지 꼭 확인해 주세요.');
+  notes.unshift('단지 정보 출처: '+src+(a.why?' (공식 자료에서 못 찾은 이유: '+a.why+')':'')+'. 고객 단지와 같은 곳이 맞는지 꼭 확인해 주세요.');
   draft.ownerNotes=notes.slice(0,7);draft.apt={src:a.src,name:a.name||'',used:a.used||'',sources:a.sources||[]};
   if(a.usage)draft.usage={in:(draft.usage?.in||0)+a.usage.in,out:(draft.usage?.out||0)+a.usage.out};
   return draft;
