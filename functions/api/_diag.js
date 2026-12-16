@@ -27,7 +27,7 @@ async function autoDraft(env,id,a,who){
   // 상담 신청서에 적은 지역·평수도 함께 (단지 찾기에 필요)
   try{const r=await fetch(env.INQUIRY_WEBHOOK_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'list',secret:env.INQUIRY_SECRET}),redirect:'follow'});
     const row=((await r.json()).items||[]).find(x=>String(x.접수번호)===String(id));
-    if(row)['성함','지역','단지·현장명','평수','공간','희망시기'].forEach(k=>{if(row[k]&&!cu[k])cu[k]=String(row[k]).slice(0,100)})}catch(e){console.error('row',e.message)}
+    if(row){['성함','지역','단지·현장명','평수','희망시기'].forEach(k=>{if(row[k]&&!cu[k])cu[k]=String(row[k]).slice(0,100)});if(row.공간&&row.공간!==cu.공간)cu.공간=[row.공간,cu.공간].filter(Boolean).join(' ').slice(0,40)}}catch(e){console.error('row',e.message)}
   // 단지 정보 찾기는 초안과 동시에. 응답 뒤 30초 제한이 있어 늦으면 초안만 먼저 저장
   const apt=aptFacts(env,cu).catch(e=>{console.error('apt',e.message);return null});
   let d=await draftReport(env,cu);

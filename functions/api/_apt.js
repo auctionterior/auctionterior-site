@@ -102,9 +102,9 @@ async function searched(env,cu){
 }
 
 export async function aptFacts(env,cu){
-  // 아파트일 때만 (빌라·주택·상가는 K-apt 자료가 없음)
+  // 빌라·주택·상가로 보이면 찾지 않음 (K-apt 자료가 없음). 진단서 공간은 '집'이라 아파트인지 모를 때는 찾아 봄
   const sp=[cu.공간,cu['단지·현장명'],(String(cu.진단서답변||'').match(/(공간|단지·현장): ?([^\n]*)/g)||[]).join(' ')].join(' ');
-  if(!/아파트|APT|apt/.test(sp))return null;
+  if(!/아파트|APT|apt/i.test(sp)&&/빌라|주택|상가|매장|사무실|점포|빌딩|오피스/.test(sp))return null;
   let a=null;
   try{a=await official(env,cu)}catch(e){console.error('apt official',e.message)}
   if(a&&!a.miss)return a;
