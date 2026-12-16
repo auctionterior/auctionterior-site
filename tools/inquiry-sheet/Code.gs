@@ -410,6 +410,7 @@ function sitePush(title, body, tag) {
       payload: JSON.stringify({ secret: p.getProperty('SECRET'), title, body, tag }),
     });
     if (r.getResponseCode() >= 300) console.error('앱 알림 실패', r.getResponseCode(), r.getContentText().slice(0, 200));
+    else console.log('앱 알림 보냄', r.getContentText().slice(0, 200));
   } catch (x) { console.error('앱 알림 실패', x); }
 }
 
