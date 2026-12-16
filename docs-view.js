@@ -43,13 +43,13 @@ function report(st,cu,projects){const shop=st.area!==undefined&&st.hh===undefine
  const keep=lines(st.keep),why=keep.find(x=>/^→/.test(x));
  const steps=[['오늘','이 자료 보내드림'],['미팅',cu.미팅일||'함께 정할 것 3가지'],['실측·견적','현장 확인 후'],[shop?'오픈':'입주',cu.희망시기||'희망 일정']];
  return `<article class="v-page">${head(shop?'점포 사전분석':'현장 사전분석',nm,(cu.성함?cu.성함+' 님, ':'')+'미팅 전에 보내주신 사전진단서를 바탕으로 정리했습니다. 실측 후 달라질 수 있습니다.')}
- <div class="v-tiles">${tiles.map(([k,v,s])=>{v=t(v)||ASK;const parts=v.split(/\s·\s/);let main=parts[0];const notes=(main.match(/\(([^)]*)\)/g)||[]).map(x=>x.slice(1,-1));main=main.replace(/\s*\([^)]*\)/g,'');const sub=[s,...notes,...parts.slice(1)].filter(Boolean);
-  return `<div class="v-tile"><span>${esc(k)}</span><b>${askify(main)}</b>${sub.map((x,j)=>`<small class="${j===0&&s?'hl':''}">${askify(x)}</small>`).join('')}</div>`}).join('')}</div>
+ ${tiles.every(([k,v])=>!t(v)||t(v)===ASK)?`<p class="v-note">${esc(tiles.map(x=>x[0]).join('·'))} 같은 ${shop?'점포':'단지'} 정보는 미팅 전에 확인해서 알려 드리겠습니다.</p>`:`<div class="v-tiles">${tiles.map(([k,v,s])=>{v=t(v)||ASK;const parts=v.split(/\s·\s/);let main=parts[0];const notes=(main.match(/\(([^)]*)\)/g)||[]).map(x=>x.slice(1,-1));main=main.replace(/\s*\([^)]*\)/g,'');const sub=[s,...notes,...parts.slice(1)].filter(Boolean);
+  return `<div class="v-tile"><span>${esc(k)}</span><b>${askify(main)}</b>${sub.map((x,j)=>`<small class="${j===0&&s?'hl':''}">${askify(x)}</small>`).join('')}</div>`}).join('')}</div>`}
  ${!shop&&age!=null?sec(1,'이 집의 나이로 본 공사 포인트',ageGauge(age)):''}
- ${!shop?sec(age!=null?2:1,'이 집의 특징',`<div class="v-two"><div class="v-card good"><div class="v-ic">${ICON.good}</div><b>좋은 점</b><p>${askify(t(st.pro))}</p></div><div class="v-card warn"><div class="v-ic">${ICON.warn}</div><b>조심할 점</b><p>${askify(t(st.con))}</p></div></div>`)
-  :sec(1,'상권·입지',`<div class="v-card"><p>${askify(t(st.loc))}</p></div>`)}
- ${sec('★','공사 전에 꼭 확인할 것',`<div class="v-checks">${checks.map((r,i)=>`<div class="v-chk"><div class="v-box"></div><div><b>${esc(r[0])}</b><p>${askify(r[1])}</p></div></div>`).join('')}</div>`,'v-hl')}
- ${sec('✂','안 하셔도 되는 공사',`<div class="v-skips">${skips.map(r=>`<div class="v-skip"><div class="v-ic cut">${ICON.cut}</div><div><b><s>${esc(r[0])}</s></b><p>${askify(r[1])}</p></div></div>`).join('')}</div>`)}
+ ${!shop?(t(st.pro)||t(st.con)?sec(age!=null?2:1,'이 집의 특징',`<div class="v-two"><div class="v-card good"><div class="v-ic">${ICON.good}</div><b>좋은 점</b><p>${askify(t(st.pro)||'미팅에서 함께 살펴보겠습니다.')}</p></div><div class="v-card warn"><div class="v-ic">${ICON.warn}</div><b>조심할 점</b><p>${askify(t(st.con)||'미팅에서 함께 살펴보겠습니다.')}</p></div></div>`):'')
+  :(t(st.loc)?sec(1,'상권·입지',`<div class="v-card"><p>${askify(t(st.loc))}</p></div>`):'')}
+ ${checks.length?sec('★','공사 전에 꼭 확인할 것',`<div class="v-checks">${checks.map((r,i)=>`<div class="v-chk"><div class="v-box"></div><div><b>${esc(r[0])}</b><p>${askify(r[1])}</p></div></div>`).join('')}</div>`,'v-hl'):''}
+ ${skips.length?sec('✂','안 하셔도 되는 공사',`<div class="v-skips">${skips.map(r=>`<div class="v-skip"><div class="v-ic cut">${ICON.cut}</div><div><b><s>${esc(r[0])}</s></b><p>${askify(r[1])}</p></div></div>`).join('')}</div>`):''}
  ${keep.length?sec('♡','살리면 좋은 부분',`<div class="v-card keep"><ul class="v-list">${keep.filter(x=>!/^→/.test(x)).map(x=>`<li><span class="v-ic">${ICON.keep}</span>${askify(x)}</li>`).join('')}</ul>${why?`<p class="v-why">${askify(why.replace(/^→\s*/,''))}</p>`:''}</div>`):''}
  ${sec('→','앞으로의 진행',`<ol class="v-steps">${steps.map(([a,b],i)=>`<li class="${i===1?'on':''}"><i>${i+1}</i><b>${esc(a)}</b><span>${esc(b)}</span></li>`).join('')}</ol>`)}
  ${ag.length?sec('◎','미팅에서 함께 정할 것',`<ol class="v-agenda">${ag.map(x=>`<li>${askify(x)}</li>`).join('')}</ol>`):''}
