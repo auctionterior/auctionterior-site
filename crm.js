@@ -203,13 +203,13 @@ $('pushHelp').onclick=()=>{const g=$('pushGuide');g.textContent=GALAXY;g.hidden=
 $('pushOn').onclick=async()=>{try{
  const perm=await Notification.requestPermission();if(perm!=='granted'){toast('알림을 "허용"해 주셔야 합니다');return pushState()}
  const reg=await navigator.serviceWorker.ready;
- if(demo){await reg.showNotification('📞 새 상담 문의 · 김민지 님',{body:'아파트 · 32평 · 풍덕천 OO아파트\n예산 3천~5천만원 · 1~3개월 이내 · 네이버 검색',icon:'/crm-icon-192.png',tag:'demo',requireInteraction:true,vibrate:[300,120,300]}).catch(()=>{});toast('미리보기에서는 예시 알림만 보여드립니다');return pushState()}
+ if(demo){await reg.showNotification('📞 새 상담 문의 · 김민지 님',{body:'아파트 · 32평 · 풍덕천 OO아파트\n예산 3천~5천만원 · 1~3개월 이내 · 네이버 검색',icon:'/crm-icon-192.png',badge:'/crm-badge.png',tag:'demo',requireInteraction:true,vibrate:[300,120,300]}).catch(()=>{});toast('미리보기에서는 예시 알림만 보여드립니다');return pushState()}
  const {key}=await post('/api/push',{action:'key'});
  const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64key(key)});
  await post('/api/push',{action:'subscribe',sub:sub.toJSON(),label:(/SM-|Galaxy/i.test(navigator.userAgent)?'갤럭시':/iPhone/.test(navigator.userAgent)?'아이폰':'기기')+' '+new Date().toLocaleDateString('ko-KR')});
  toast('알림이 켜졌습니다');await pushState();$('pushTest').click();
 }catch(e){toast('알림 켜기 실패: '+e.message)}};
-$('pushTest').onclick=async()=>{try{if(demo){await (await navigator.serviceWorker.ready).showNotification('🔔 알림 시험',{body:'이렇게 새 문의가 오면 바로 알려드립니다.',icon:'/crm-icon-192.png',tag:'demo-test'}).catch(()=>toast('알림 권한을 허용해 주세요'));return}
+$('pushTest').onclick=async()=>{try{if(demo){await (await navigator.serviceWorker.ready).showNotification('🔔 알림 시험',{body:'이렇게 새 문의가 오면 바로 알려드립니다.',icon:'/crm-icon-192.png',badge:'/crm-badge.png',tag:'demo-test'}).catch(()=>toast('알림 권한을 허용해 주세요'));return}
  const r=await post('/api/push',{action:'test'});toast(r.sent?'시험 알림을 보냈습니다':'등록된 휴대폰이 없습니다')}catch(e){toast('시험 실패: '+e.message)}};
 
 /* ---------- 시작 ---------- */

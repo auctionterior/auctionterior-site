@@ -196,11 +196,12 @@ function persist(t){let s={};try{s=JSON.parse(localStorage.getItem(key(t))||'{}'
 const VIEWS={report,budget,check,quote};
 function route(){const t=VIEWS[location.hash.slice(1)]?location.hash.slice(1):'report';document.querySelectorAll('.tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t===t));
  $('hint').textContent=(cu.성함?cu.성함+' 님 정보가 채워져 있습니다. ':'빈 양식입니다. 고객관리에서 고객을 고르고 들어오면 자동으로 채워집니다. ')+'칸을 눌러 바로 고칠 수 있고, 적은 내용은 이 기기에 자동 저장됩니다. 다 쓰면 [인쇄 · PDF 저장] → "PDF로 저장"을 골라 고객에게 보내세요.';
- if($('ai'))$('ai').innerHTML='';VIEWS[t]();if(typeof showView==='function')showView(sessionStorage.getItem('doc-mode')==='view');document.title={quote:'견적서',report:'현장 사전분석',budget:'예산 제안서',check:'현장 진단표'}[t]+(cu.성함?' - '+cu.성함:'')+' | 옥션테리어하우징'}
+ if($('ai'))$('ai').innerHTML='';VIEWS[t]();if(typeof showView==='function')showView(sessionStorage.getItem('doc-mode')==='view',true);document.title={quote:'견적서',report:'현장 사전분석',budget:'예산 제안서',check:'현장 진단표'}[t]+(cu.성함?' - '+cu.성함:'')+' | 옥션테리어하우징'}
 /* 고객용 보기 (표·그래프). 편집 칸 내용을 그대로 다시 그림. 자료①·②만 */
 const VIEWABLE={report:1,budget:1};
 const curT=()=>location.hash.slice(1)||'report';
-async function showView(on){const t=curT();on=on&&VIEWABLE[t]&&window.DocView;document.body.classList.toggle('viewing',!!on);$('mode').style.display=$('share').style.display=VIEWABLE[t]?'':'none';$('shareBox').hidden=true;$('mode').textContent=on?'✎ 편집하기':'고객용 보기';sessionStorage.setItem('doc-mode',on?'view':'edit');
+function docEmpty(t){const st=stRead(t)||{};return t==='report'?!['pro','con','loc','c0n','s0n','ag1'].some(k=>String(st[k]||'').trim()):!['p0in','p1in','p2in','u0n'].some(k=>String(st[k]||'').trim())}
+async function showView(on,auto){const t=curT();on=on&&VIEWABLE[t]&&window.DocView;let keep=false;if(on&&auto&&docEmpty(t)){on=false;keep=true}document.body.classList.toggle('viewing',!!on);$('mode').style.display=$('share').style.display=VIEWABLE[t]?'':'none';$('shareBox').hidden=true;$('mode').textContent=on?'✎ 편집하기':'고객용 보기';if(!keep)sessionStorage.setItem('doc-mode',on?'view':'edit');
  if(!on){$('view').innerHTML='';return}await projects();$('view').innerHTML=DocView[t](stRead(t),cu,PROJECTS);window.scrollTo(0,0)}
 $('mode').onclick=()=>showView(!document.body.classList.contains('viewing'));
 /* 고객에게 보낼 링크: 확인 끝난 자료를 서버에 저장하고 /r/<토큰> 주소를 받음 */
