@@ -143,3 +143,5 @@ textarea.line{border:1px solid #bdb5aa;min-height:52px;resize:vertical}
 @media print{.mt-draw-card{break-before:page}.mt-cv{border-color:#bbb}}
 #rep-fur .mt-r{grid-template-columns:60px minmax(0,1fr) minmax(0,280px) auto}
 .mt-add{margin-top:8px}
+.mt-r{position:relative;padding-right:34px}.mt-del{position:absolute;right:0;top:50%;transform:translateY(-50%);width:28px;height:28px;border-radius:50%;border:1px solid #e2dacf;background:#fff;color:#7a7066;font-size:13px;cursor:pointer;padding:0}
+@media screen and (max-width:600px){.mt-del{top:10px;transform:none}}
