@@ -67,6 +67,21 @@ footer{color:var(--mute);font-size:13px;padding:26px 0 40px;border-top:1px solid
 .sheet .x{float:right;width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-size:20px;cursor:pointer}
 .blk{background:light-dark(#fff6f3,#2a1b17);border-left:4px solid var(--acc);padding:8px 12px;border-radius:6px;font-size:14.5px}
 .fold{font-size:13px;color:var(--mute);margin-top:16px}
+.sheet{padding:18px 18px 34px}
+.sh-hd{display:flex;align-items:flex-start;gap:10px;margin-bottom:14px}.sh-hd>div{flex:1}.sh-hd .x{float:none;flex:none}
+.sh-hd h3{margin:6px 0 4px}.sh-role{color:var(--mute);font-size:14.5px;line-height:1.45}
+.sec{margin-top:14px}.sec>h4{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:800;color:var(--ink);margin:0 0 8px}
+.sec>h4 .n{font-size:12.5px;font-weight:800;color:var(--mute);background:var(--card);border-radius:999px;padding:1px 8px}
+.now{background:var(--card);border-radius:12px;padding:12px 14px;font-size:16px;line-height:1.6}
+.stop{display:flex;gap:10px;align-items:flex-start;background:light-dark(#fff6f3,#2a1b17);border-radius:12px;padding:12px 14px;font-size:15px;line-height:1.55}.stop::before{content:"!";flex:none;width:22px;height:22px;border-radius:50%;background:var(--acc);color:#fff;font-weight:800;display:grid;place-items:center;font-size:14px;margin-top:1px}
+.apc{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:2px solid var(--acc);border-radius:12px;padding:11px 14px;background:light-dark(#fff6f3,#2a1b17);cursor:pointer;margin-bottom:8px;min-height:52px;text-decoration:none;color:var(--ink)}
+.sheet a.apc{color:var(--ink)}.apc .k{font-size:12.5px;font-weight:800;color:var(--acc)}.apc .w{font-weight:800;font-size:15.5px;line-height:1.35}.apc .ar{margin-left:auto;font-size:22px;color:var(--acc);flex:none}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.steps li{display:flex;gap:10px;align-items:flex-start;font-size:15.5px;line-height:1.45;padding:9px 12px;border-radius:10px;background:var(--card);margin:0}
+.steps .b{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12.5px;font-weight:800;margin-top:1px}
+.steps.todo .b{background:#2f7cf6;color:#fff}.steps.done li{background:transparent;padding:4px 2px;color:var(--mute)}.steps.done .b{background:color-mix(in srgb,#26a364 18%,transparent);color:#26a364}
+.more{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}.more>summary{cursor:pointer;font-weight:800;font-size:15px;min-height:40px;display:flex;align-items:center;gap:8px;list-style:none}.more>summary::-webkit-details-marker{display:none}.more>summary::after{content:"＋";margin-left:auto;color:var(--mute)}.more[open]>summary::after{content:"－"}
+.hrow{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font-size:14.5px;padding:8px 0;border-bottom:1px solid var(--line)}.hrow:last-child{border:0}.hrow b{font-weight:800}
 </style>
 </head>
 <body>
@@ -204,10 +219,14 @@ const sheet=document.getElementById("sheet"),bg=document.getElementById("bg");
 const li=a=>a?.length?`<ul>${a.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:`<p class="lead" style="margin:0">없음</p>`;
 function open(id){const d=byId[id];if(!d)return;const nm=k=>k==="all"?"전 부서":k==="ceo"?"대표님":byId[k]?.name||k;
 const hs=DATA.handoffs.filter(h=>h.from===id||h.to===id||h.to==="all"),ap=DATA.approvals.filter(a=>a.dept===id);
-sheet.innerHTML=`<button class="x" id="x" aria-label="닫기">×</button>${chip(d.status)}<h3 id="sh-t">${esc(d.name)}</h3><div style="color:var(--mute)">${esc(d.role)}</div>
-<h4>지금 하는 일</h4><div>${esc(d.now)}</div>${d.blocked?`<h4>막힌 일</h4><div class="blk">${esc(d.blocked)}</div>`:""}
-${ap.length?`<h4>대표님 승인 필요</h4><ul>${ap.map(a=>`<li><a href="#" data-ap="${DATA.approvals.indexOf(a)}">${esc(a.what)}</a></li>`).join("")}</ul>`:""}<h4>다음 할 일</h4>${li(d.next)}<h4>한 일</h4>${li(d.done)}
-<h4>주고받은 일</h4>${hs.length?`<ul>${hs.map(h=>`<li>${esc(nm(h.from))} → ${esc(nm(h.to))}: ${esc(h.what)} (${esc(st(h.status).t)})</li>`).join("")}</ul>`:"<p>없음</p>"}
+const steps=(a,cls,mk)=>a?.length?`<ol class="steps ${cls}">${a.map((x,i)=>`<li><span class="b">${mk?mk:(i+1)}</span><span>${esc(x)}</span></li>`).join("")}</ol>`:`<p class="lead" style="margin:0">없음</p>`;
+sheet.innerHTML=`<div class="sh-hd"><div>${chip(d.status)}<h3 id="sh-t">${esc(d.name)}</h3><div class="sh-role">${esc(d.role)}</div></div><button class="x" id="x" aria-label="닫기">×</button></div>
+${ap.length?`<div class="sec"><h4>대표님이 해 주실 일 <span class="n">${ap.length}</span></h4>${ap.map(a=>`<a href="#" class="apc" data-ap="${DATA.approvals.indexOf(a)}"><span><span class="k">${a.kind==="todo"?"대표님 할 일":"승인 필요"}</span><br><span class="w">${esc(a.what)}</span></span><span class="ar">›</span></a>`).join("")}</div>`:""}
+<div class="sec"><h4>지금 하는 일</h4><div class="now">${esc(d.now)}</div></div>
+${d.blocked?`<div class="sec"><h4>막힌 일</h4><div class="stop">${esc(d.blocked)}</div></div>`:""}
+<div class="sec"><h4>다음 할 일</h4>${steps(d.next,"todo")}</div>
+<details class="more"><summary>한 일 <span class="n" style="font-size:12.5px;color:var(--mute)">${(d.done||[]).length}건</span></summary>${steps(d.done,"done","✓")}</details>
+<details class="more"><summary>주고받은 일 <span style="font-size:12.5px;color:var(--mute)">${hs.length}건</span></summary>${hs.length?hs.map(h=>`<div class="hrow"><b>${esc(nm(h.from))} → ${esc(nm(h.to))}</b><span>${esc(h.what)}</span>${chip(h.status)}</div>`).join(""):"<p>없음</p>"}</details>
 <div class="fold">부서 폴더: 부서/${esc(d.folder)}/ (작업중 · 완료 · 인계)</div>`;
 sheet.classList.add("on");bg.classList.add("on");const x=document.getElementById("x");x.onclick=close;x.focus();
 if(location.hash!=="#"+id)history.replaceState(null,"","#"+id)}
