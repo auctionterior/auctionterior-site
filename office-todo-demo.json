@@ -1,0 +1,5 @@
+{"updated":"2026-12-18 00:40","note":"미리보기용 예시입니다. 실제 목록은 드라이브 AI사무실_대표할일.json 에 있어요.","items":[
+ {"id":"demo-1","text":"블로그 8편 미리보기 보고 발행 승인","dept":"content","added":"12/17","done":false},
+ {"id":"demo-2","text":"아바타 영상 촬영","detail":"촬영 가이드대로 찍어 주세요.","dept":"content","added":"12/17","done":false},
+ {"id":"demo-3","text":"PR 병합","dept":"homepage","added":"12/17","done":true,"doneAt":"12/17 22:10"}
+]}

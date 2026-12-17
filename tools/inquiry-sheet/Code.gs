@@ -114,6 +114,8 @@ function doPost(e) {
     if (d.action === 'shareSave') return out({ ok: true, token: shareSave(d) });
     if (d.action === 'shareGet') return out(shareGet(d.token));
     if (d.action === 'office') return out({ ok: true, data: officeData() });
+    if (d.action === 'todo') return out({ ok: true, data: todoData() });
+    if (d.action === 'todoSet') return out({ ok: true, data: todoSet(d.id, d.done) });
     if (d.action === 'pushGet') return out(Object.assign({ ok: true }, pushData()));
     if (d.action === 'pushSet') { if (!props().getProperty('VAPID')) props().setProperty('VAPID', JSON.stringify(d.vapid)); return out(Object.assign({ ok: true }, pushData())); }
     if (d.action === 'pushSub') { const subs = pushData().subs.filter(s => s.endpoint !== d.sub.endpoint); subs.push(Object.assign({}, d.sub, { label: d.label || '', at: stamp() })); props().setProperty('PUSH_SUBS', JSON.stringify(subs.slice(-10))); return out({ ok: true }); }
@@ -466,6 +468,26 @@ function officeData() {
     f = best; p.setProperty('OFFICE_FILE_ID', f.getId());
   }
   return JSON.parse(f.getBlob().getDataAsString('UTF-8'));
+}
+
+/* ---------- 대표님 할 일 (사무실 현황 탭 옆 목록) ---------- */
+// 드라이브의 'AI사무실_대표할일.json'. 각 대화(Claude)가 새 판을 같은 이름으로 올리면 가장 최근 파일을 씁니다.
+const TODO_FILE = 'AI사무실_대표할일.json';
+function todoFile() {
+  const it = DriveApp.getFilesByName(TODO_FILE);
+  let best = null;
+  while (it.hasNext()) { const x = it.next(); if (!x.isTrashed() && (!best || x.getLastUpdated() > best.getLastUpdated())) best = x; }
+  return best;
+}
+function todoData() { const f = todoFile(); return f ? JSON.parse(f.getBlob().getDataAsString('UTF-8')) : { items: [] }; }
+function todoSet(id, done) {
+  const f = todoFile(); if (!f) throw new Error('드라이브에 ' + TODO_FILE + ' 파일이 없습니다.');
+  const d = JSON.parse(f.getBlob().getDataAsString('UTF-8'));
+  const it = (d.items || []).find(x => x.id === id); if (!it) throw new Error('할 일을 찾지 못했습니다.');
+  it.done = !!done; it.doneAt = done ? stamp() : ''; it.doneBy = done ? '대표님(앱)' : '';
+  d.updated = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm');
+  f.setContent(JSON.stringify(d, null, 1));
+  return d;
 }
 
 /* ---------- 앱(crm.html)용 ---------- */
