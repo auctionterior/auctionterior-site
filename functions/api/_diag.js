@@ -6,11 +6,15 @@ import {aptFacts,mergeApt} from './_apt.js';
 
 const clean=(v,n)=>String(v??'').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g,' ').slice(0,n);
 
-export async function saveDiag(env,{id,name,phone,answers,source},waitUntil){
+// 고객이 올린 현재 집 사진: JPEG base64, 최대 5장·한 장 약 1.5MB까지 (Apps Script가 드라이브에 저장)
+const photoList=p=>(Array.isArray(p)?p:[]).slice(0,5).filter(x=>typeof x==='string'&&x.length<2000000&&/^\/9j\/[A-Za-z0-9+/=]+$/.test(x));
+
+export async function saveDiag(env,{id,name,phone,answers,photos,source},waitUntil){
   const a={};let n=0;
   for(const [k,v] of Object.entries(answers&&typeof answers==='object'?answers:{})){if(++n>60)break;a[clean(k,40).trim()]=clean(v,600)}
   const body={action:'diag',secret:env.INQUIRY_SECRET,id:String(id||'').replace(/[^0-9A-Za-z-]/g,'').slice(0,30),name:clean(name,30).trim(),phone:clean(phone,20).trim(),agree:'동의',answers:a};
   if(source)body.source=clean(source,20);
+  const ph=photoList(photos);if(ph.length)body.photos=ph;
   const r=await fetch(env.INQUIRY_WEBHOOK_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),redirect:'follow'});
   const res=await r.json().catch(()=>null);
   if(!r.ok||!res||!res.ok)throw Error(res&&res.error||('HTTP '+r.status));

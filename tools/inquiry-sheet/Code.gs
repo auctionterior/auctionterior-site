@@ -192,6 +192,22 @@ function notifyNew(d, gr, id) {
   mail(subject, lines.join('\n'), html);
 }
 
+/** 사전진단서에 올린 현재 집 사진 → 시트가 있는 폴더의 '사전진단서_사진' 폴더에 저장 (대표님만 열림) */
+function saveDiagPhotos(list, id, name) {
+  if (!Array.isArray(list) || !list.length) return '';
+  try {
+    const parents = DriveApp.getFileById(SpreadsheetApp.getActive().getId()).getParents();
+    const base = parents.hasNext() ? parents.next() : DriveApp.getRootFolder();
+    const it = base.getFoldersByName('사전진단서_사진');
+    const folder = it.hasNext() ? it.next() : base.createFolder('사전진단서_사진');
+    const who = String(name || '고객').replace(/[\\/:*?"<>|]/g, '').slice(0, 20);
+    const urls = list.slice(0, 5).map((b64, i) => folder.createFile(Utilities.newBlob(Utilities.base64Decode(String(b64)), 'image/jpeg', id + '_' + who + '_' + stamp().replace(/[^0-9]/g, '').slice(0, 12) + '_' + (i + 1) + '.jpg')).getUrl());
+    return '현재 집 사진 링크: ' + urls.join(' ');
+  } catch (x) {
+    return '현재 집 사진 링크: 저장 실패 (' + list.length + '장, ' + String(x.message || x).slice(0, 80) + ')';
+  }
+}
+
 /** 고객이 온라인 사전진단서를 냈을 때 */
 function saveDiag(d) {
   const sh = sheet();
@@ -211,8 +227,9 @@ function saveDiag(d) {
     row = sh.getLastRow();
   }
   const put = (k, val) => { if (val) sh.getRange(row, C[k]).setValue(clean(val, 2000)); };
+  const photoText = saveDiagPhotos(d.photos, sh.getRange(row, 1).getValue(), d.name);
   sh.getRange(row, C['사전진단서']).setValue('작성 완료');
-  sh.getRange(row, C['진단서답변']).setValue(text);
+  sh.getRange(row, C['진단서답변']).setValue(photoText ? (text + '\n' + photoText).slice(0, 45000) : text);
   put('제일걱정', a['가장 피하고 싶은 일']);
   put('중요한곳', [a['가장 오래 머무는 공간'], a['꼭 지키고 싶은 것']].filter(Boolean).join(' / '));
   put('안해도되는것', a['줄여도 되는 것']);

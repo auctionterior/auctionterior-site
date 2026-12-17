@@ -144,7 +144,7 @@ function renderDetail(){const it=cur,root=$('detail'),n=next(it);
   <label>가장 중요한 곳${inp('중요한곳',it.중요한곳,'예: 주방 → 수납')}</label>
   <label>제일 걱정하는 것 <small class="muted">(고객이 한 말 그대로. 미팅 첫마디가 됩니다)</small><textarea data-f="제일걱정" rows="2">${esc(it.제일걱정||'')}</textarea></label>
   <label>안 해도 된다고 한 것${inp('안해도되는것',it.안해도되는것,'예: 거실 아트월')}</label>
-  ${it.진단서답변?`<details class="tpl" open><summary>고객이 쓴 사전진단서</summary><div>${esc(it.진단서답변)}</div></details>`:''}</div>
+  ${it.진단서답변?`<details class="tpl" open><summary>고객이 쓴 사전진단서</summary><div>${esc(it.진단서답변).replace(/https:\/\/(drive|docs)\.google\.com\/[^\s<]+/g,u=>`<a href="${u}" target="_blank" rel="noopener">사진 보기</a>`)}</div></details>`:''}</div>
  <div class="card pad"><h3>우리가 한 약속</h3><label>무엇을${inp('약속내용',it.약속내용,'예: 예산 3안 + 사례 1곳 보내기')}</label><label>언제까지 <small class="muted">(그날이 되면 오늘 할 일 맨 위로)</small>${inp('약속기한',it.약속기한,'','date')}</label>${it.약속내용?'<button class="ghost" id="kept">약속 지켰음 ✓</button>':''}</div>
  <div class="card pad"><h3>연락 기록</h3><div class="quick">${['통화함','부재중','문자 보냄','카톡 보냄','현장 실측','계약금 입금'].map(q=>`<button data-q="${q}">${q}</button>`).join('')}</div>
   <div class="logrow"><input id="logText" placeholder="통화 내용을 짧게"><button class="primary" id="logAdd">저장</button></div>
