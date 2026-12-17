@@ -109,6 +109,7 @@ function doPost(e) {
     if (d.action === 'update') return out({ ok: true, item: updateOne(d.id, d.fields || {}, d.log) });
     if (d.action === 'create') return out({ ok: true, id: saveInquiry(Object.assign({}, d.fields, { manual: true })) });
     if (d.action === 'diag') return out({ ok: true, id: saveDiag(d) });
+    if (d.action === 'sitePhoto') return out({ ok: true, url: saveSitePhoto(d) });
     if (d.action === 'aiDraft') return out({ ok: true, id: saveAiDraft(d.id, d.draft) });
     if (d.action === 'shareSave') return out({ ok: true, token: shareSave(d) });
     if (d.action === 'shareGet') return out(shareGet(d.token));
@@ -192,14 +193,32 @@ function notifyNew(d, gr, id) {
   mail(subject, lines.join('\n'), html);
 }
 
+/** 시트가 있는 폴더 안의 하위 폴더 (없으면 만듦) */
+function subFolder(name) {
+  const parents = DriveApp.getFileById(SpreadsheetApp.getActive().getId()).getParents();
+  const base = parents.hasNext() ? parents.next() : DriveApp.getRootFolder();
+  const it = base.getFoldersByName(name);
+  return it.hasNext() ? it.next() : base.createFolder(name);
+}
+
+/** 현장 진단표에서 찍은 사진 한 장 → '현장진단_사진/접수번호_성함' 폴더, 연락기록에 한 줄 */
+function saveSitePhoto(d) {
+  const id = clean(d.id, 30).replace(/[^0-9A-Za-z-]/g, ''), who = String(d.name || '').replace(/[\\/:*?"<>|]/g, '').slice(0, 20);
+  const top = subFolder('현장진단_사진'), fname = id + (who ? '_' + who : '');
+  const it = top.getFoldersByName(fname), folder = it.hasNext() ? it.next() : top.createFolder(fname);
+  const label = String(d.label || '현장').replace(/[\\/:*?"<>|]/g, '').slice(0, 30);
+  const f = folder.createFile(Utilities.newBlob(Utilities.base64Decode(String(d.data)), 'image/jpeg', label + '_' + Utilities.formatDate(new Date(), TZ, 'yyMMdd_HHmmss') + '.jpg'));
+  const sh = sheet(), ids = sh.getRange(2, 1, Math.max(1, sh.getLastRow() - 1), 1).getValues().map(r => String(r[0]));
+  const i = ids.indexOf(id);
+  if (i >= 0) { const log = sh.getRange(i + 2, C['연락기록']); log.setValue(stamp() + ' 현장 사진 (' + label + ') ' + folder.getUrl() + (log.getValue() ? '\n' + log.getValue() : '')); }
+  return f.getUrl();
+}
+
 /** 사전진단서에 올린 현재 집 사진 → 시트가 있는 폴더의 '사전진단서_사진' 폴더에 저장 (대표님만 열림) */
 function saveDiagPhotos(list, id, name) {
   if (!Array.isArray(list) || !list.length) return '';
   try {
-    const parents = DriveApp.getFileById(SpreadsheetApp.getActive().getId()).getParents();
-    const base = parents.hasNext() ? parents.next() : DriveApp.getRootFolder();
-    const it = base.getFoldersByName('사전진단서_사진');
-    const folder = it.hasNext() ? it.next() : base.createFolder('사전진단서_사진');
+    const folder = subFolder('사전진단서_사진');
     const who = String(name || '고객').replace(/[\\/:*?"<>|]/g, '').slice(0, 20);
     const urls = list.slice(0, 5).map((b64, i) => folder.createFile(Utilities.newBlob(Utilities.base64Decode(String(b64)), 'image/jpeg', id + '_' + who + '_' + stamp().replace(/[^0-9]/g, '').slice(0, 12) + '_' + (i + 1) + '.jpg')).getUrl());
     return '현재 집 사진 링크: ' + urls.join(' ');

@@ -46,7 +46,7 @@ const HOME=[
   {k:'희망 시기',q:'공사를 시작하고 싶은 때는 언제쯤인가요?',type:'one',grid:true,o:months()},
   {k:'맞춰야 할 날짜',q:'꼭 맞춰야 하는 날짜가 있으면 적어 주세요 (건너뛰어도 됩니다)',type:'text',d:'예: 2월 말 이사, 3월 10일 전세 만기'},
   {k:'집 상태',q:'지금 그 집은 어떤 상태인가요?',type:'one',o:['살고 있어요 (살면서 공사)','비어 있어요','아직 입주 전이에요']},
-  {k:'현재 집 사진',q:'지금 집 사진을 올려 주시면 미팅 전에 미리 살펴볼게요 (건너뛰어도 됩니다)',type:'photo',max:5,d:'거실·주방·욕실 정도면 충분해요. 최대 5장까지 올릴 수 있어요.'}]}
+  {k:'현재 집 사진',q:'[선택 사항] 지금 집 사진이 있으면 올려 주세요',type:'photo',max:5,d:'안 올리셔도 진단서는 그대로 접수됩니다. 사진은 현장 진단 때 저희가 직접 찍어요.\n올려 주시면 미팅 전에 미리 살펴볼게요. 최대 5장.'}]}
 ];
 const SHOP=[
  {h:'오픈 일정과 예산에 맞는 공사 방향을 미리 잡기 위한 질문입니다',intro:true,d:'매장 공사는 디자인보다 일정이 먼저입니다.\n편하게 답해 주시면 미팅 전에 오픈일 기준 착공 마감일과 예산 배분안을 먼저 정리해 드립니다.\n3~5분이면 끝납니다.'},
@@ -120,7 +120,7 @@ function render(dir){
  }else{
   const [t,req,d]=title(s),last=si===total-1;
   const inner=`<div class="u-in-wrap">${s.sec?`<div class="u-sec">${esc(s.sec)}</div>`:''}<div class="u-q"><span class="u-n">${s.n}<i>→</i></span><div><p class="u-ql">${t}${req?' <em>*</em>':''}</p>${d?`<p class="u-qd">${d}</p>`:''}${field(s)}
-   <p class="u-err" id="er" hidden></p><div class="u-act"><button class="u-btn sm" id="nx">${last?'제출하기':'확인'}</button>${s.t!=='agree'&&!(s.q&&/^(one|many|count|photo)$/.test(s.q.type))?'<span class="u-enter">Enter ↵ 누르기</span>':''}</div></div></div></div>`;
+   <p class="u-err" id="er" hidden></p><div class="u-act"><button class="u-btn sm" id="nx">${last?'제출하기':s.q&&s.q.type==='photo'&&!(A._photos||[]).length?'사진 없이 넘어가기':'확인'}</button>${s.t!=='agree'&&!(s.q&&/^(one|many|count|photo)$/.test(s.q.type))?'<span class="u-enter">Enter ↵ 누르기</span>':''}</div></div></div></div>`;
   h+=s.img?`<section class="u-scr split ${dir}"><div class="u-img" style="background-image:url(${s.img})"></div><div class="u-body">${inner}</div></section>`:`<section class="u-scr plain ${dir}"><div class="u-body">${inner}</div></section>`;
  }
  h+=`<nav class="u-nav"><button id="up" aria-label="이전" ${si?'':'disabled'}>⌃</button><button id="dn" aria-label="다음" ${s.t==='intro'&&!fixed?'disabled':''}>⌄</button></nav>`;
