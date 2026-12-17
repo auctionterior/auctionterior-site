@@ -183,10 +183,26 @@ function check(){
  ${rows.map(([n,h],i)=>`<tr class="keep"><td><b>${esc(n)}</b><div class="small">${esc(h)}</div></td>${['양호','보수','교체'].map(v=>`<td><input type="radio" name="r${i}" data-k="r${i}:${v}"></td>`).join('')}<td><textarea data-k="m${i}"></textarea></td></tr>`).join('')}
  </tbody></table>
  <h2>실측 · 확인 사항</h2><table><tr><th>실측 완료</th><td>${opts('meas',['도면 확보','전체 실측','천장고','창호 사이즈','주방·욕실 상세'])}</td></tr><tr><th>사진 촬영</th><td>${opts('photo',['전체 공간','문제 부위','분전반','배관·계량기','공용부(승강기·복도)'])}</td></tr><tr><th>관리 규정</th><td><textarea data-k="rule" placeholder="공사 가능 시간, 동의서·보증금, 승강기 보양, 소음 규정"></textarea></td></tr></table>
+ <h2>현장 사진</h2><div class="phbar no-print"><select id="phL">${['전체 공간',...rows.map(r=>r[0]),'분전반','배관·계량기','공용부(승강기·복도)','기타'].map(x=>`<option>${esc(x)}</option>`).join('')}</select><label class="phbtn">📷 사진 찍기<input type="file" accept="image/*" capture="environment" id="phCam" hidden></label><label class="phbtn sub">🖼 앨범에서<input type="file" accept="image/*" multiple id="phPick" hidden></label></div><p class="small no-print" id="phMsg">항목을 고르고 찍으면 대표님 구글 드라이브 '현장진단_사진' 폴더에 바로 올라갑니다. 고객 연락기록에도 남아요.</p><div class="phs" id="phs"></div>
  <h2>종합 의견</h2><table><tr><th style="width:110px">꼭 해야 할 공사</th><td><textarea data-k="must"></textarea></td></tr><tr><th>추천 공사</th><td><textarea data-k="rec"></textarea></td></tr><tr><th>주의·위험 요소</th><td><textarea data-k="risk"></textarea></td></tr><tr><th>예상 공사기간</th><td>${inp('days','','예: 약 5주')}</td></tr></table>
  <p class="small">· 본 진단표는 육안 및 간이 점검 결과이며, 철거 후 숨은 하자가 발견되면 고객님과 협의 후 진행합니다.</p>
  <div class="sign"><span>진단자: (주)옥션테리어하우징 박정훈</span><span>고객 확인: ____________ (서명)</span></div>`;
- persist('check')}
+ persist('check');sitePhotos()}
+
+/* 현장 사진: 찍자마자 긴 변 1600px로 줄여 드라이브에 올림(/api/photo). 이 기기에는 작은 미리보기와 링크만 남김 */
+async function shrink(f,max,q){const bm=await createImageBitmap(f,{imageOrientation:'from-image'});const r=Math.min(1,max/Math.max(bm.width,bm.height));const c=document.createElement('canvas');c.width=Math.round(bm.width*r);c.height=Math.round(bm.height*r);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);return c.toDataURL('image/jpeg',q)}
+function sitePhotos(){
+ const pk=key('check')+':photos',big={};let list=[];try{list=JSON.parse(localStorage.getItem(pk)||'[]')}catch{}
+ const save=()=>localStorage.setItem(pk,JSON.stringify(list.map(({l,t,u})=>({l,t,u}))));
+ const draw=()=>{$('phs').innerHTML=list.length?list.map((p,i)=>`<figure class="keep"><a ${p.u?`href="${esc(p.u)}" target="_blank" rel="noopener"`:''}><img src="${p.t}" alt=""></a><figcaption>${esc(p.l)}${p.u?'':p.err?` · <button class="no-print" data-retry="${i}">다시 올리기</button>`:' · 올리는 중…'}</figcaption><button class="del no-print" data-del="${i}" aria-label="목록에서 빼기">×</button></figure>`).join(''):'<p class="small">아직 찍은 사진이 없습니다.</p>';
+  document.querySelectorAll('#phs [data-del]').forEach(b=>b.onclick=()=>{if(!confirmDel(list[+b.dataset.del]))return;list.splice(+b.dataset.del,1);save();draw()});
+  document.querySelectorAll('#phs [data-retry]').forEach(b=>b.onclick=()=>up(list[+b.dataset.retry]))};
+ const confirmDel=p=>!p.u||window.confirm('목록에서만 빠지고, 드라이브에 올라간 사진은 그대로 남습니다. 뺄까요?');
+ const up=async p=>{p.err=false;draw();try{const r=await fetch('/api/photo',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:cu.접수번호,name:cu.성함||'',label:p.l,data:big[p.k].split(',')[1]})});const d=await r.json().catch(()=>({}));if(!r.ok||!d.ok)throw Error(d.error||r.status);p.u=d.url;delete big[p.k];save()}catch(e){p.err=true;$('phMsg').textContent='⚠️ 올리기 실패: '+e.message+' — 사진 아래 [다시 올리기]를 눌러 주세요.'}draw()};
+ const add=async files=>{if(!cu.접수번호){$('phMsg').textContent='⚠️ 고객관리 앱에서 고객을 골라 들어와야 사진을 올릴 수 있습니다.';return}
+  for(const f of files){try{const p={l:$('phL').value,k:Date.now()+Math.random(),t:await shrink(f,240,.7)};big[p.k]=await shrink(f,1600,.8);list.push(p);draw();await up(p)}catch(e){$('phMsg').textContent='⚠️ 이 사진은 열 수 없습니다(JPG·PNG로 찍어 주세요).'}}};
+ $('phCam').onchange=e=>{add([...e.target.files]);e.target.value=''};$('phPick').onchange=e=>{add([...e.target.files]);e.target.value=''};
+ draw()}
 
 /* 설문지·진단표 입력값을 이 기기에 임시 저장 */
 function persist(t){let s={};try{s=JSON.parse(localStorage.getItem(key(t))||'{}')}catch{}

@@ -6,12 +6,15 @@ const P=new URLSearchParams(location.search),KEY=P.get('k')||'',root=document.ge
 let shop=P.get('t')==='shop';let fixed=P.has('t');
 const A={};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-// q: {k:답 이름, q:질문, d:설명, type:'one'|'many'|'text'|'long', o:[보기], max, req}
+// 이번 달부터 12달 + 미정 (희망 시기 보기)
+function months(){const d=new Date(),o=[];for(let i=0;i<12;i++){const m=new Date(d.getFullYear(),d.getMonth()+i,1);o.push(m.getFullYear()+'년 '+(m.getMonth()+1)+'월')}o.push('아직 정하지 않았어요');return o}
+// q: {k:답 이름, q:질문, d:설명, type:'one'|'many'|'text'|'long'|'count'|'photo', o:[보기], max, req, f:[[답 이름,보기,기본값]]}
 const HOME=[
  {h:'공사 전에 꼭 할 것과 안 해도 될 것을 가려 드리기 위한 질문입니다',intro:true,d:'옥션테리어하우징은 예쁜 사진보다 매일 살기 편한 공간을 먼저 생각합니다.\n편하게 답해 주시면, 미팅 전에 고객님 집에 맞춘 방향을 먼저 정리해서 보내드립니다.\n3~5분이면 끝납니다.'},
  {h:'1. 지금 어디쯤 계신가요',qs:[
   {k:'집 상황',q:'공사하실 집은 지금 어떤 상황인가요?',type:'one',o:['이미 계약(매매·임대)을 마쳤어요','곧 계약할 예정이고, 공사가 되는지 알아보는 중이에요','지금 살고 있는 집을 고치고 싶어요','아직 집을 보는 중이에요']},
   {k:'공사 범위',q:'생각하시는 공사 범위는요?',type:'one',o:['집 전체를 고치는 전체 리모델링','주방·욕실 등 주요 공간만','도배·바닥·필름 같은 마감 위주','아직 모르겠어요. 상담하고 정하고 싶어요']},
+  {k:'바꾸고 싶은 곳',q:'이번에 바꾸고 싶은 곳을 모두 골라 주세요',type:'many',d:'정확하지 않아도 괜찮아요. 미팅에서 함께 다시 정합니다.',o:['도배','바닥 (마루·장판·타일)','주방 (싱크대·상판)','욕실','창호 (샷시)','전기·조명','필름·도장 (문·몰딩)','목공·붙박이장','중문·현관','설비 (난방·배관)','발코니 확장','아직 모르겠어요']},
   {k:'범위 정하는 방식',q:'공사 범위는 어떻게 정하고 싶으세요?',type:'one',o:['전문가가 보고 꼭 할 곳과 안 해도 될 곳을 가려 주면 좋겠어요','제가 정한 범위 안에서만 하고 싶어요','기준이 없어서 무엇이 맞는지 모르겠어요']}]},
  {h:'2. 누가 사시나요',qs:[
   {k:'가족',q:'이 집에서 함께 사실 분은요? (여러 개 선택)',type:'many',o:['혼자','부부','부부와 자녀','부모님과 함께','반려동물','기타']},
@@ -38,8 +41,12 @@ const HOME=[
  {h:'6. 집 정보와 연락처',contact:true,qs:[
   {k:'단지·현장',q:'공사하실 곳의 단지명과 동을 알려주세요',type:'text',d:'예: OO아파트 101동. 미팅 전에 단지 특성을 미리 확인해 드립니다.'},
   {k:'평수',q:'평수 (예: 34평 / 84㎡)',type:'text'},
-  {k:'희망 시기',q:'입주나 공사 시작을 원하시는 때, 꼭 맞춰야 하는 날짜가 있다면 함께 적어 주세요',type:'text',d:'예: 2월 말 이사, 3월 10일 전세 만기'},
-  {k:'집 상태',q:'지금 그 집은 어떤 상태인가요?',type:'one',o:['살고 있어요 (살면서 공사)','비어 있어요','아직 입주 전이에요']}]}
+  {k:'공간 개수',q:'방·욕실·발코니는 몇 개인가요?',type:'count',d:'정확히 모르시면 대략 맞춰 주세요.',f:[['방 개수','방 (안방 포함)',3],['욕실 개수','욕실',2],['발코니 개수','발코니',1]]},
+  {k:'발코니 확장',q:'발코니 확장은 어떻게 되어 있나요?',type:'one',o:['이미 확장되어 있어요','이번에 확장하고 싶어요','확장하지 않을 거예요','잘 모르겠어요']},
+  {k:'희망 시기',q:'공사를 시작하고 싶은 때는 언제쯤인가요?',type:'one',grid:true,o:months()},
+  {k:'맞춰야 할 날짜',q:'꼭 맞춰야 하는 날짜가 있으면 적어 주세요 (건너뛰어도 됩니다)',type:'text',d:'예: 2월 말 이사, 3월 10일 전세 만기'},
+  {k:'집 상태',q:'지금 그 집은 어떤 상태인가요?',type:'one',o:['살고 있어요 (살면서 공사)','비어 있어요','아직 입주 전이에요']},
+  {k:'현재 집 사진',q:'[선택 사항] 지금 집 사진이 있으면 올려 주세요',type:'photo',max:5,d:'안 올리셔도 진단서는 그대로 접수됩니다. 사진은 현장 진단 때 저희가 직접 찍어요.\n올려 주시면 미팅 전에 미리 살펴볼게요. 최대 5장.'}]}
 ];
 const SHOP=[
  {h:'오픈 일정과 예산에 맞는 공사 방향을 미리 잡기 위한 질문입니다',intro:true,d:'매장 공사는 디자인보다 일정이 먼저입니다.\n편하게 답해 주시면 미팅 전에 오픈일 기준 착공 마감일과 예산 배분안을 먼저 정리해 드립니다.\n3~5분이면 끝납니다.'},
@@ -87,8 +94,10 @@ function field(s){
  if(s.t==='phone')return `<input class="u-in" id="in" type="tel" inputmode="tel" maxlength="20" placeholder="010-0000-0000" value="${esc(A._phone||'')}" autocomplete="tel">`;
  if(s.t==='agree')return `<div class="u-priv">${esc(PRIV)}</div><div class="u-opts"><button type="button" class="u-opt${A._agree?' on':''}" data-agree><b>✓</b><span>동의합니다</span></button></div>`;
  const q=s.q,v=A[q.k]||'';
+ if(q.type==='count')return `<div class="u-cnt">${q.f.map(([k,l,d0])=>`<div class="u-cr"><span>${esc(l)}</span><button type="button" data-c="${esc(k)}" data-d="-1" aria-label="${esc(l)} 줄이기">−</button><b id="c-${esc(k)}">${esc(A[k]??d0)}</b><button type="button" data-c="${esc(k)}" data-d="1" aria-label="${esc(l)} 늘리기">+</button></div>`).join('')}</div>`;
+ if(q.type==='photo')return `<div class="u-ph">${(A._photos||[]).map((p,i)=>`<div class="u-pt" style="background-image:url(${p})"><button type="button" data-rm="${i}" aria-label="사진 빼기">×</button></div>`).join('')}${(A._photos||[]).length<q.max?`<label class="u-pa"><input type="file" accept="image/*" multiple id="pf" hidden><span>+</span><small>사진 고르기</small></label>`:''}</div>`;
  if(q.type==='one'||q.type==='many'){const sel=q.type==='one'?[v]:v?v.split(', '):[];
-  return `${q.type==='many'?`<div class="u-hint">${q.max?'최대 '+q.max+'개까지 고를 수 있어요':'여러 개 고를 수 있어요'}</div>`:''}<div class="u-opts">${q.o.map((o,i)=>`<button type="button" class="u-opt${sel.includes(o)?' on':''}" data-o="${esc(o)}"><b>${letter(i)}</b><span>${esc(o)}</span></button>`).join('')}</div>`}
+  return `${q.type==='many'?`<div class="u-hint">${q.max?'최대 '+q.max+'개까지 고를 수 있어요':'여러 개 고를 수 있어요'}</div>`:''}<div class="u-opts${q.grid?' grid':''}">${q.o.map((o,i)=>`<button type="button" class="u-opt${sel.includes(o)?' on':''}" data-o="${esc(o)}"><b>${letter(i)}</b><span>${esc(o)}</span></button>`).join('')}</div>`}
  if(q.type==='long')return `<textarea class="u-in" id="in" rows="3" maxlength="600" placeholder="여기에 답변을 입력해 주세요">${esc(v)}</textarea>`;
  return `<input class="u-in" id="in" maxlength="200" placeholder="여기에 답변을 입력해 주세요" value="${esc(v)}">`;
 }
@@ -111,7 +120,7 @@ function render(dir){
  }else{
   const [t,req,d]=title(s),last=si===total-1;
   const inner=`<div class="u-in-wrap">${s.sec?`<div class="u-sec">${esc(s.sec)}</div>`:''}<div class="u-q"><span class="u-n">${s.n}<i>→</i></span><div><p class="u-ql">${t}${req?' <em>*</em>':''}</p>${d?`<p class="u-qd">${d}</p>`:''}${field(s)}
-   <p class="u-err" id="er" hidden></p><div class="u-act"><button class="u-btn sm" id="nx">${last?'제출하기':'확인'}</button>${s.t!=='agree'&&!(s.q&&(s.q.type==='one'||s.q.type==='many'))?'<span class="u-enter">Enter ↵ 누르기</span>':''}</div></div></div></div>`;
+   <p class="u-err" id="er" hidden></p><div class="u-act"><button class="u-btn sm" id="nx">${last?'제출하기':s.q&&s.q.type==='photo'&&!(A._photos||[]).length?'사진 없이 넘어가기':'확인'}</button>${s.t!=='agree'&&!(s.q&&/^(one|many|count|photo)$/.test(s.q.type))?'<span class="u-enter">Enter ↵ 누르기</span>':''}</div></div></div></div>`;
   h+=s.img?`<section class="u-scr split ${dir}"><div class="u-img" style="background-image:url(${s.img})"></div><div class="u-body">${inner}</div></section>`:`<section class="u-scr plain ${dir}"><div class="u-body">${inner}</div></section>`;
  }
  h+=`<nav class="u-nav"><button id="up" aria-label="이전" ${si?'':'disabled'}>⌃</button><button id="dn" aria-label="다음" ${s.t==='intro'&&!fixed?'disabled':''}>⌄</button></nav>`;
@@ -120,6 +129,9 @@ function render(dir){
  root.querySelectorAll('[data-kind]').forEach(b=>b.onclick=()=>{shop=b.dataset.kind==='1';fixed=true;b.classList.add('on');build();setTimeout(()=>next(),250)});
  root.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>pick(s,b));
  const ag=root.querySelector('[data-agree]');if(ag)ag.onclick=()=>{A._agree=!A._agree;ag.classList.toggle('on',A._agree)};
+ root.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{const k=b.dataset.c,f=s.q.f.find(x=>x[0]===k);const n=Math.max(0,Math.min(9,(+(A[k]??f[2]))+(+b.dataset.d)));A[k]=String(n);$('c-'+k).textContent=n});
+ root.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{A._photos.splice(+b.dataset.rm,1);render('')});
+ if($('pf'))$('pf').onchange=e=>addPhotos(s,[...e.target.files]);
  if($('nx'))$('nx').onclick=next;
  $('up').onclick=()=>{if(si){si--;render('back')}};$('dn').onclick=next;
 }
@@ -129,8 +141,20 @@ function pick(s,b){const q=s.q,o=b.dataset.o;
  if(sel.includes(o))sel=sel.filter(x=>x!==o);else{if(q.max&&sel.length>=q.max){err('최대 '+q.max+'개까지 고를 수 있어요.');return}sel.push(o)}
  A[q.k]=sel.join(', ');b.classList.toggle('on',sel.includes(o));
 }
+// 휴대폰 사진은 커서 긴 변 1600px JPEG로 줄여서 보냄 (한 장 약 300~500KB)
+async function addPhotos(s,files){
+ A._photos=A._photos||[];const room=s.q.max-A._photos.length;
+ if(files.length>room)err('최대 '+s.q.max+'장까지 올릴 수 있어요. 앞의 '+room+'장만 넣었어요.');
+ for(const f of files.slice(0,room)){
+  try{const bm=await createImageBitmap(f,{imageOrientation:'from-image'});const r=Math.min(1,1600/Math.max(bm.width,bm.height));
+   const c=document.createElement('canvas');c.width=Math.round(bm.width*r);c.height=Math.round(bm.height*r);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);
+   A._photos.push(c.toDataURL('image/jpeg',.8))}
+  catch(e){err('이 사진은 열 수 없어요. 다른 사진(JPG·PNG)으로 골라 주세요.')}
+ }
+ const e=$('er'),keep=e&&!e.hidden?e.textContent:'';render('');if(keep)err(keep);
+}
 function err(t){const e=$('er');if(e){e.textContent=t;e.hidden=false}}
-function save(){const s=steps[si],inp=$('in');if(!inp)return;const v=inp.value.trim();
+function save(){const s=steps[si],inp=$('in');if(s.q&&s.q.type==='count')s.q.f.forEach(([k,,d0])=>{if(A[k]==null)A[k]=String(d0)});if(!inp)return;const v=inp.value.trim();
  if(s.t==='name')A._name=v;else if(s.t==='phone')A._phone=v;else if(s.q)A[s.q.k]=v}
 async function next(){
  if(busy)return;const s=steps[si];save();
@@ -142,10 +166,12 @@ async function next(){
  if(si<steps.length-1){si++;render('fwd')}
 }
 async function submit(){
- const answers={공간:shop?'매장·사무실':'집'};(shop?SHOP:HOME).flatMap(x=>x.qs||[]).forEach(q=>{if(A[q.k])answers[q.k]=A[q.k]});
+ const answers={공간:shop?'매장·사무실':'집'};(shop?SHOP:HOME).flatMap(x=>x.qs||[]).forEach(q=>{if(q.type==='count')q.f.forEach(([k])=>{if(A[k]!=null)answers[k]=A[k]});else if(q.type!=='photo'&&A[q.k])answers[q.k]=A[q.k]});
+ if(answers['맞춰야 할 날짜']){answers['희망 시기']=[answers['희망 시기'],answers['맞춰야 할 날짜']].filter(Boolean).join(' · 꼭 맞출 날짜: ');delete answers['맞춰야 할 날짜']}
+ const photos=(A._photos||[]).map(p=>p.split(',')[1]);if(photos.length)answers['현재 집 사진']=photos.length+'장 (아래 링크)';
  if(shop&&A['오픈 목표일'])answers['희망 시기']='오픈 '+A['오픈 목표일'];
  const btn=$('nx');busy=true;btn.disabled=true;btn.textContent='보내는 중...';
- try{const r=await fetch('/api/inquiry',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:'diag',id:KEY,name:A._name,phone:A._phone,agree:true,answers})});const d=await r.json().catch(()=>({}));if(!r.ok||!d.ok)throw Error(d.error);
+ try{const r=await fetch('/api/inquiry',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:'diag',id:KEY,name:A._name,phone:A._phone,agree:true,answers,photos})});const d=await r.json().catch(()=>({}));if(!r.ok||!d.ok)throw Error(d.error);
   root.innerHTML=`<header class="u-logo r"><a href="index.html">AUCTIONTERIOR<small>HOUSING · INTERIOR DESIGN</small></a></header><section class="u-scr split fwd"><div class="u-img" style="background-image:url(${IMG[shop?'shop':'home'][0]})"></div><div class="u-body"><div class="u-in-wrap"><div class="u-eyebrow">감사합니다</div><h1 class="u-h1">진단서가 잘 도착했습니다.</h1><p class="u-d">꼼꼼히 읽고 <b>오늘 안에</b> 전화드리겠습니다.\n\n미리 한 가지 말씀드리면, 모든 공사를 다 하실 필요는 없습니다.\n무엇을 하고 무엇을 안 해도 되는지 가려 드리는 것이 저희 일입니다.</p>${d.demo?'<p class="u-qd">(미리보기 화면입니다. 실제로 저장되지는 않았습니다.)</p>':''}<a class="u-btn" href="portfolio.html">시공사례 보기</a></div></div></section>`}
  catch(e){busy=false;btn.disabled=false;btn.textContent='제출하기';err('죄송합니다. 보내는 중 문제가 생겼습니다. 잠시 후 다시 누르시거나 010-9234-6906으로 전화 주세요.')}
 }

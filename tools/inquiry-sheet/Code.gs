@@ -109,6 +109,7 @@ function doPost(e) {
     if (d.action === 'update') return out({ ok: true, item: updateOne(d.id, d.fields || {}, d.log) });
     if (d.action === 'create') return out({ ok: true, id: saveInquiry(Object.assign({}, d.fields, { manual: true })) });
     if (d.action === 'diag') return out({ ok: true, id: saveDiag(d) });
+    if (d.action === 'sitePhoto') return out({ ok: true, url: saveSitePhoto(d) });
     if (d.action === 'aiDraft') return out({ ok: true, id: saveAiDraft(d.id, d.draft) });
     if (d.action === 'shareSave') return out({ ok: true, token: shareSave(d) });
     if (d.action === 'shareGet') return out(shareGet(d.token));
@@ -192,6 +193,40 @@ function notifyNew(d, gr, id) {
   mail(subject, lines.join('\n'), html);
 }
 
+/** 시트가 있는 폴더 안의 하위 폴더 (없으면 만듦) */
+function subFolder(name) {
+  const parents = DriveApp.getFileById(SpreadsheetApp.getActive().getId()).getParents();
+  const base = parents.hasNext() ? parents.next() : DriveApp.getRootFolder();
+  const it = base.getFoldersByName(name);
+  return it.hasNext() ? it.next() : base.createFolder(name);
+}
+
+/** 현장 진단표에서 찍은 사진 한 장 → '현장진단_사진/접수번호_성함' 폴더, 연락기록에 한 줄 */
+function saveSitePhoto(d) {
+  const id = clean(d.id, 30).replace(/[^0-9A-Za-z-]/g, ''), who = String(d.name || '').replace(/[\\/:*?"<>|]/g, '').slice(0, 20);
+  const top = subFolder('현장진단_사진'), fname = id + (who ? '_' + who : '');
+  const it = top.getFoldersByName(fname), folder = it.hasNext() ? it.next() : top.createFolder(fname);
+  const label = String(d.label || '현장').replace(/[\\/:*?"<>|]/g, '').slice(0, 30);
+  const f = folder.createFile(Utilities.newBlob(Utilities.base64Decode(String(d.data)), 'image/jpeg', label + '_' + Utilities.formatDate(new Date(), TZ, 'yyMMdd_HHmmss') + '.jpg'));
+  const sh = sheet(), ids = sh.getRange(2, 1, Math.max(1, sh.getLastRow() - 1), 1).getValues().map(r => String(r[0]));
+  const i = ids.indexOf(id);
+  if (i >= 0) { const log = sh.getRange(i + 2, C['연락기록']); log.setValue(stamp() + ' 현장 사진 (' + label + ') ' + folder.getUrl() + (log.getValue() ? '\n' + log.getValue() : '')); }
+  return f.getUrl();
+}
+
+/** 사전진단서에 올린 현재 집 사진 → 시트가 있는 폴더의 '사전진단서_사진' 폴더에 저장 (대표님만 열림) */
+function saveDiagPhotos(list, id, name) {
+  if (!Array.isArray(list) || !list.length) return '';
+  try {
+    const folder = subFolder('사전진단서_사진');
+    const who = String(name || '고객').replace(/[\\/:*?"<>|]/g, '').slice(0, 20);
+    const urls = list.slice(0, 5).map((b64, i) => folder.createFile(Utilities.newBlob(Utilities.base64Decode(String(b64)), 'image/jpeg', id + '_' + who + '_' + stamp().replace(/[^0-9]/g, '').slice(0, 12) + '_' + (i + 1) + '.jpg')).getUrl());
+    return '현재 집 사진 링크: ' + urls.join(' ');
+  } catch (x) {
+    return '현재 집 사진 링크: 저장 실패 (' + list.length + '장, ' + String(x.message || x).slice(0, 80) + ')';
+  }
+}
+
 /** 고객이 온라인 사전진단서를 냈을 때 */
 function saveDiag(d) {
   const sh = sheet();
@@ -211,8 +246,9 @@ function saveDiag(d) {
     row = sh.getLastRow();
   }
   const put = (k, val) => { if (val) sh.getRange(row, C[k]).setValue(clean(val, 2000)); };
+  const photoText = saveDiagPhotos(d.photos, sh.getRange(row, 1).getValue(), d.name);
   sh.getRange(row, C['사전진단서']).setValue('작성 완료');
-  sh.getRange(row, C['진단서답변']).setValue(text);
+  sh.getRange(row, C['진단서답변']).setValue(photoText ? (text + '\n' + photoText).slice(0, 45000) : text);
   put('제일걱정', a['가장 피하고 싶은 일']);
   put('중요한곳', [a['가장 오래 머무는 공간'], a['꼭 지키고 싶은 것']].filter(Boolean).join(' / '));
   put('안해도되는것', a['줄여도 되는 것']);

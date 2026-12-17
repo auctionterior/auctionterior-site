@@ -53,6 +53,6 @@ async function diag(body,env,url,waitUntil){
     if(url.hostname.endsWith('.pages.dev'))return response({ok:true,demo:true});
     return response({error:'접수 설정이 아직 완료되지 않았습니다.'},503);
   }
-  try{await saveDiag(env,{id:body.id,name,phone,answers:body.answers},waitUntil);return response({ok:true})}
+  try{await saveDiag(env,{id:body.id,name,phone,answers:body.answers,photos:body.photos},waitUntil);return response({ok:true})}
   catch(e){console.error('diag webhook failed',e.message);return response({error:'저장에 실패했습니다.'},502)}
 }
