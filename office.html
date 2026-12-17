@@ -75,6 +75,7 @@ footer{color:var(--mute);font-size:13px;padding:26px 0 40px;border-top:1px solid
   <div class="counts" id="counts"></div>
 </div></header>
 <div class="stage"><div class="wrap">
+  <aside class="todo" id="todo" aria-label="대표님 할 일"></aside>
   <div class="map" id="map"><canvas id="cv" aria-label="위에서 본 AI 사무실 그림"></canvas><div class="ov" id="ov"></div></div>
   <div class="nowl" id="nowl"></div>
   <div class="log"><h3>최근 이벤트</h3><ol id="log"></ol></div>
@@ -243,5 +244,6 @@ if(motion)setInterval(()=>{frame++;draw()},100);
 const k=location.hash.slice(1);if(byId[k])open(k)}).catch(e=>{document.getElementById("upd").textContent=/로그인/.test(e.message)?"고객관리 앱에서 로그인하면 보여요":"현황을 읽지 못했어요: "+e.message});
 }
 </script>
+<script src="office-todo.js"></script>
 </body>
 </html>
